@@ -1,0 +1,2 @@
+nx-tegra-unwrap-framebuffer-and-clear-surfaces.patch
+nx-tegra-wrap-only-the-context-hooks-the-gpu-has.patch

@@ -23,6 +23,7 @@ was checked against the build that made the shipped binaries; each README says h
 | [webkit2gtk](webkit2gtk/2.54.2-2+neo1/) | 2.54.2-2+neo1 | Debian webkit2gtk 2.54.2-2 | system image | BSD-2-Clause (the files changed) |
 | [iio-sensor-proxy](iio-sensor-proxy/3.9-1+gts4lv3/) | 3.9-1+gts4lv3 | Debian iio-sensor-proxy 3.9-1 | Galaxy Tab S5e image, 0.1.4.3 | GPL-3 |
 | [iio-sensor-proxy](iio-sensor-proxy/3.9-1+vibeos1/) | 3.9-1+vibeos1 | Debian iio-sensor-proxy 3.9-1 | Galaxy Tab S5e image, 0.1.5 | GPL-3 |
+| [mesa](mesa/26.2.8-1+nx1/) | 26.2.8-1+nx1 | Debian mesa 26.2.8-1 | not yet (Nintendo Switch bring-up) | MIT |
 | [hexagonrpc](hexagonrpc/0.5.0-24-g40e5041/) | 0.5.0-24-g40e5041 | hexagonrpc 598b591 + upstream pull request #27 | POCO X3 NFC, Galaxy Tab S5e and Xiaomi Pad 5 device packages | GPL-3.0-or-later |
 
 "System image" is the VibeOS system image (`vibeos-system`, 0.1.4.3 and later), which every device image is built
