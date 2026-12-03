@@ -14,6 +14,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "accel-iio.h"
 #include "gfx.h"
 #include "image.h"
 #include "pieces.h"
@@ -66,6 +67,7 @@ struct Parallax {
   bool        running;
   char       *accel[3];
   char       *rate;
+  AccelIio   *iio;         /* the IIO accelerometer's reader, while the parallax runs */
   bool        use_ssc;      /* no IIO accelerometer: the sensor hub's, through libssc */
   GObject    *ssc;          /* its sensor, while the parallax runs */
   guint       ssc_gen;      /* a creation or opening for an older one is dropped */
@@ -420,6 +422,8 @@ static void
 set_rate (Parallax *p, int hz)
 {
   char v[16];
+  if (p->iio)               /* a reading for each filter step while it moves, fewer at rest */
+    accel_iio_set_interval (p->iio, G_USEC_PER_SEC / hz);
   int fd = p->rate ? open (p->rate, O_WRONLY) : -1;
   if (fd < 0)
     return;
@@ -442,21 +446,7 @@ read_raw (Parallax *p, double g[3])
     memcpy (g, p->ssc_g, sizeof p->ssc_g);
     return true;
   }
-  for (int i = 0; i < 3; i++) {
-    char buf[32];
-    if (!p->accel[i])
-      return false;
-    int fd = open (p->accel[i], O_RDONLY);
-    if (fd < 0)
-      return false;
-    ssize_t n = read (fd, buf, sizeof buf - 1);
-    close (fd);
-    if (n <= 0)
-      return false;
-    buf[n] = '\0';
-    g[i] = g_ascii_strtod (buf, NULL);
-  }
-  return true;
+  return p->iio && accel_iio_latest (p->iio, g);
 }
 
 /* a reading on the screen's axes as it shows: the sensor's through the mount matrix onto the panel's, then turned
@@ -794,6 +784,8 @@ parallax_free (Parallax *p)
     g_clear_object (&p->decoding);
   }
   ssc_stop (p);
+  accel_iio_stop (p->iio);
+  p->iio = NULL;
   set_rate (p, RATE_IDLE);
   gfx_tex_free (p->flat);
   g_ptr_array_unref (p->layers);
@@ -1075,11 +1067,15 @@ parallax_run (Parallax *p, bool run)
   p->still = 0;
   set_rate (p, run ? RATE_RUN : RATE_IDLE);
   if (run) {
+    if (p->accel[0])
+      p->iio = accel_iio_start (p->accel, G_USEC_PER_SEC / RATE_RUN);
     ssc_start (p);
     follow_start (p);
   } else {
     ssc_stop (p);
     follow_stop (p);
+    accel_iio_stop (p->iio);
+    p->iio = NULL;
   }
 }
 

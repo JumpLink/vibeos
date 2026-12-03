@@ -46,7 +46,7 @@ endforeach
 executable('vibeos-launcher',
   'src/main.c', 'src/vk.c', 'src/gfx.c', 'src/gfx-vk.c', 'src/gfx-gl.c', 'src/wl.c', 'src/text.c', 'src/image.c',
   'src/parallax.c', 'src/apps.c', 'src/icons.c', 'src/model.c', 'src/tiles.c', 'src/home.c', 'src/drawer.c',
-  'src/nav.c', 'src/popup.c', 'src/drag.c', 'src/pieces.c', 'src/look.c', '../libvibeos/vibeos-locale.c',
+  'src/nav.c', 'src/popup.c', 'src/drag.c', 'src/pieces.c', 'src/look.c', 'src/accel-iio.c', '../libvibeos/vibeos-locale.c',
   proto_src,
   include_directories: include_directories('src', 'shaders', '../libvibeos'),
   c_args: ['-DGETTEXT_PACKAGE="vibeos-launcher"',
@@ -93,6 +93,11 @@ gnome.post_install(glib_compile_schemas: true)
 
 # the launcher's translations, and their checks
 subdir('po')
+
+# the accelerometer read in a thread of its own: the main loop never waits on a slow sensor
+test('accel-iio', executable('test-accel-iio', 'tests/test-accel-iio.c', 'src/accel-iio.c',
+                             include_directories: include_directories('src'),
+                             dependencies: [dependency('glib-2.0'), dependency('threads')]))
 
 # a tablet's drawer sheet blurs as the shade does: its verdict read as shadelook.js writes it, the blur without one
 test('shade-look', executable('test-look', 'tests/test-look.c', 'src/look.c',
