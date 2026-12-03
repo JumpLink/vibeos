@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: vibeos-settings\n"
 "Report-Msgid-Bugs-To: https://github.com/pulpoff/vibeos/issues\n"
-"POT-Creation-Date: 2026-11-30 20:21+0100\n"
+"POT-Creation-Date: 2026-12-03 13:55+0100\n"
 "PO-Revision-Date: 2026-11-25 22:34+0100\n"
 "Last-Translator: VibeOS translators\n"
 "Language-Team: Hebrew\n"
@@ -2076,7 +2076,7 @@ msgid "Private key password"
 msgstr "הסיסמה של המפתח הפרטי"
 
 # android: Settings cdma_system_select_choices[1] (several translations, short)
-#: src/ns-net.c src/ns-mobile-modes.c
+#: src/ns-net.c src/ns-mobile-modes.c src/ns-system.c
 msgid "Automatic"
 msgstr "אוטומטי"
 
@@ -4375,6 +4375,24 @@ msgstr "השהיה לפני חזרה"
 #: src/ns-system.c
 msgid "Repeat speed"
 msgstr "מהירות החזרה"
+
+#: src/ns-system.c
+msgid "Always"
+msgstr "תמיד"
+
+#: src/ns-system.c
+msgid "Windows"
+msgstr "חלונות"
+
+#: src/ns-system.c
+msgid "Close button in app title bars"
+msgstr "כפתור סגירה בשורות הכותרת של יישומים"
+
+#: src/ns-system.c
+msgid ""
+"Automatic shows it while a mouse or touchpad is connected or the phone is "
+"docked to a display."
+msgstr "אוטומטי מציג אותו כשעכבר או משטח מגע מחוברים, או כשהטלפון מחובר למסך."
 
 #: src/ns-system.c
 msgid "For a Bluetooth or USB mouse, touchpad or keyboard."

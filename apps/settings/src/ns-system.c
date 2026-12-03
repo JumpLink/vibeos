@@ -1300,5 +1300,14 @@ ns_page_mouse (GtkWidget *row, gpointer data)
     g_settings_bind (kbd, "repeat", r, "sensitive", G_SETTINGS_BIND_GET);
   }
   ns_note (c, _("For a Bluetooth or USB mouse, touchpad or keyboard."));
+  GSettings *vi = ns_page_settings (page, "vibeos.Interface");
+  if (vi && ns_has_key (vi, "window-close-button")) {
+    /* the shell writes GNOME's button layout for it (closebutton.js); dialogs keep their own close button */
+    static const char *const modes[] = { "auto", "always", "never", NULL };
+    static const char *const mode_labels[] = { N_("Automatic"), N_("Always"), N_("Never"), NULL };
+    GtkWidget *g = ns_group (c, _("Windows"));
+    ns_row_choice (g, _("Close button in app title bars"), vi, "window-close-button", modes, mode_labels);
+    ns_note (c, _("Automatic shows it while a mouse or touchpad is connected or the phone is docked to a display."));
+  }
   ns_push (page);
 }
