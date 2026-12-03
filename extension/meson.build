@@ -130,6 +130,12 @@ if gjs.found()
   test('lan-status', find_program('tests/lan-status.sh'), args: [meson.current_source_dir()], timeout: 60)
 endif
 
+# the × in the title bars: the layout for each setting, docked and pointer, and the user's own put back
+# (tests/closebutton.sh); needs gjs and glib-compile-schemas
+if gjs.found() and glib_compile_schemas.found()
+  test('closebutton', find_program('tests/closebutton.sh'), args: [meson.current_source_dir()], timeout: 60)
+endif
+
 # the shell's components kept to the session mode, the keyring's dialog off under the lock (tests/componentsync.sh)
 if gjs.found()
   test('componentsync', find_program('tests/componentsync.sh'), args: [meson.current_source_dir()], timeout: 60)

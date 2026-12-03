@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {AuthPrompts} from './authprompt.js';
 import {Bluetooth} from './bluetooth.js';
 import {ScreenshotChord} from './chord.js';
+import {CloseButton, defaultSeat} from './closebutton.js';
 import {CollectWhenStill} from './gc.js';
 import {ComponentSync} from './componentsync.js';
 import {Cutout, CutoutBand} from './cutout.js';
@@ -109,15 +110,25 @@ export default class VibeosExtension extends Extension {
             this._touchFocusKeyboard = null;
         }
 
+        const docked = isDesktopSession();
+
         // the phone's rules for GTK 4 apps (gtkcss.js), taken out again on the docked desktop
         try {
-            syncGtkCss(!isDesktopSession());
+            syncGtkCss(!docked);
         } catch (e) {
             logError(e, 'vibeos: the GTK apps\' stylesheet');
         }
 
+        // the × in the apps' title bars where a mouse or a display is, and nowhere else by default (closebutton.js)
+        try {
+            this._closeButton = new CloseButton(docked, defaultSeat());
+        } catch (e) {
+            logError(e, 'vibeos: the close button');
+            this._closeButton = null;
+        }
+
         // docked to a display: GNOME's own desktop there, and none of the phone's UI (dock.js)
-        if (isDesktopSession()) {
+        if (docked) {
             this._desktop = new Desktop();
             return;
         }
@@ -373,6 +384,8 @@ export default class VibeosExtension extends Extension {
         this._componentSync = null;
         this._languageFollow?.destroy();
         this._languageFollow = null;
+        this._closeButton?.destroy();
+        this._closeButton = null;
         this._androidKeyboard?.destroy();
         this._androidKeyboard = null;
         this._touchFocusKeyboard?.destroy();
