@@ -29,5 +29,19 @@
         list of scales the compositor offers changes. The size itself is the compositor's scale: this key is what
         Settings shows and what the session puts back.</description>
     </key>
+    <key name="window-close-button" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="always"/>
+        <choice value="never"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>The close button in app title bars</summary>
+      <description>Whether GTK apps show a close button (×) in their title bar. "auto" shows it while a mouse or a
+        touchpad is connected or the phone is docked to a display, and hides it on the touchscreen alone, where Back
+        and Home close an app; "always" and "never" decide it. The shell writes org.gnome.desktop.wm.preferences
+        button-layout for it (and puts the layout the user had back when it is turned off). Dialogs shown over their
+        app keep their own close button.</description>
+    </key>
   </schema>
 </schemalist>
