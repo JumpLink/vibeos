@@ -1,10 +1,10 @@
 #!/bin/sh
-# libcamera-fajita-test.sh: patches/libcamera/0.7.2-1+surya21+fajita12 applies to Debian's libcamera 0.7.2-1, starts
+# libcamera-fajita-test.sh: patches/libcamera/0.7.2-1+surya21+fajita13 applies to Debian's libcamera 0.7.2-1, starts
 # with the system image's +surya20 series and +surya21's GStreamer patch unchanged (every file byte for byte), and its
-# twenty OnePlus 6T patches do what the README says. One tree is built: Debian's own series, then the folder's series
-# one patch at a time. Just before the first patch of each of twelve steps the step's check runs and must FAIL (the
-# tree is then what the series was without that step); after the whole series is applied all twelve checks run and
-# must PASS. The twelve checks, in series order:
+# 21 OnePlus 6T patches do what the README says. One tree is built: Debian's own series, then the folder's series
+# one patch at a time. Just before the first patch of each of thirteen steps the step's check runs and must FAIL (the
+# tree is then what the series was without that step); after the whole series is applied all thirteen checks run and
+# must PASS. The thirteen checks, in series order:
 #   sensors          0001-0004  imx371, imx376, imx519 get a camera sensor helper (Sony gain model 1024 / (1024 - code),
 #                               10-bit black level 64); imx371 and imx376 get sensor properties. Before: +surya20 and
 #                               +surya21 only, where the auto exposure computes NaN gains for them
@@ -19,6 +19,7 @@
 #   awb provisional  0018       a frame too dark to settle on is balanced with its own estimate, not counted
 #   agc dark         0019       the exposure jumps from a frame at the mean sample value's floor and far under target
 #   tuning files     0020       imx371/imx376/imx519.yaml are installed and the soft ISP reads every key they hold
+#   low bits         0021       the packed raw shader reads all 10 or 12 bits of each pixel, in both of its paths
 # Most checks compile a small harness around the patched file's own lines with $CXX and feed it cases; the
 # checks that run later in the series than their patch (awb dark, awb settle, agc target, ...) must still hold on the
 # finished tree, where the harnesses read the lines as the later patches left them.
@@ -28,7 +29,7 @@
 # only the cache and a temporary directory.
 set -u
 T=$(cd "$(dirname "$0")/../.." && pwd)
-P=$T/patches/libcamera/0.7.2-1+surya21+fajita12
+P=$T/patches/libcamera/0.7.2-1+surya21+fajita13
 S20=$T/patches/libcamera/0.7.2-1+surya20 S21=$T/patches/libcamera/0.7.2-1+surya21
 C=${LC_SRC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/vibeos-test/libcamera-0.7.2-1}
 DSC=libcamera_0.7.2-1.dsc DSC_SHA256=b162125bb8d26641b3b71ed32d344a06ae7fb4e732043db7a081615ffd039983
@@ -38,7 +39,7 @@ FAILS=0
 # the steps: FIRST-PATCH:CHECK:MINIMUM-MISSES (the misses the check must show on the tree before the step)
 STEPS="0001:check_sensors:4 0005:check_awb_dark:1 0006:check_stats_window:1 0007:check_adjust:1 0008:check_agc_target:1
 0009:check_awb_settle:1 0010:check_contrast:1 0011:check_lsc:1 0017:check_pdaf:1 0018:check_awb_provisional:1
-0019:check_agc_dark:1 0020:check_tuning:1"
+0019:check_agc_dark:1 0020:check_tuning:1 0021:check_lowbits:1"
 command -v "$CXX" >/dev/null || { echo "FAIL: no C++ compiler ($CXX)"; exit 1; }
 mkdir -p "$C"
 # get NAME SHA1: the file as snapshot.debian.org stores it, by its sha1
@@ -54,7 +55,7 @@ echo "$DSC_SHA256  $C/$DSC" | sha256sum -c --quiet - || { echo "FAIL: $DSC is no
 awk '/^Checksums-Sha256:/ { s = 1; next } /^[^ ]/ { s = 0 } s { print $1 "  " C "/" $3 }' C="$C" "$C/$DSC" |
 	sha256sum -c --quiet - || { echo "FAIL: the source tarballs do not match $DSC"; exit 1; }
 
-# the series: +surya20's patches, +surya21's, then the twenty OnePlus 6T patches numbered 0001 to 0020
+# the series: +surya20's patches, +surya21's, then the 21 OnePlus 6T patches numbered 0001 to 0021
 n20=$(grep -c . "$S20/series") n21=$(grep -c . "$S21/series")
 [ "$(sed -n "1,${n20}p" "$P/series")" = "$(cat "$S20/series")" ] &&
 	[ "$(sed -n "$((n20 + 1)),$((n20 + n21))p" "$P/series")" = "$(cat "$S21/series")" ] &&
@@ -63,9 +64,9 @@ n20=$(grep -c . "$S20/series") n21=$(grep -c . "$S21/series")
 for f in $(cat "$S20/series"); do cmp -s "$P/$f" "$S20/$f" || { echo "  FAIL: $f is not +surya20's"; FAILS=$((FAILS + 1)); }; done
 for f in $(cat "$S21/series"); do cmp -s "$P/$f" "$S21/$f" || { echo "  FAIL: $f is not +surya21's"; FAILS=$((FAILS + 1)); }; done
 sed -n "$((n20 + n21 + 1)),\$p" "$P/series" | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
-	if (n + 0 != NR || length(n) != 4) bad = 1 } END { exit bad || NR != 20 }' &&
-	echo "  ok: then twenty patches, fajita-0001 to fajita-0020, in order" ||
-	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0020"; FAILS=$((FAILS + 1)); }
+	if (n + 0 != NR || length(n) != 4) bad = 1 } END { exit bad || NR != 21 }' &&
+	echo "  ok: then 21 patches, fajita-0001 to fajita-0021, in order" ||
+	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0021"; FAILS=$((FAILS + 1)); }
 [ "$(LC_ALL=C ls "$P" | grep '\.patch$' | sort)" = "$(sort "$P/series")" ] && echo "  ok: series and the patch files match" ||
 	{ echo "  FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
 # five of the six lens shading patches are libcamera's own commits, cherry-picked with -x
@@ -914,6 +915,107 @@ check_tuning() {
 		awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      target:/ { t = $2 }
 		    END { exit !(t >= 1 && t <= 5) }' "$y" || { echo "  FAIL: $f.yaml: no exposure target in [1, 5]"; n=$((n + 1)); }
 	done
+	return $n
+}
+
+# low bits: the packed raw shader's rawpx() and rawpair() compiled as C++ over a texture of two rows of 16 packed
+# pixels (RAW10P: 4 high bytes and one byte of low bits per 4 pixels, RAW12P: 2 and 1 per 2) whose values cover every
+# combination of low bits; prints the pixels rawpx() and rawpair() read wrong as "RAWPX RAWPAIR" ("absent" for none)
+cat > "$W/lowbits.cpp" <<'EOH'
+#include <cmath>
+#include <cstdio>
+#include <vector>
+#if defined(RAW10P)
+#define BPP 1.25
+static const int kBits = 10, kGroup = 4;
+#else
+#define BPP 1.5
+static const int kBits = 12, kGroup = 2;
+#endif
+struct vec2 {
+	float x, y;
+	vec2(double a) : x(a), y(a) {}
+	vec2(double a, double b) : x(a), y(b) {}
+};
+static vec2 operator+(vec2 a, vec2 b) { return { a.x + b.x, a.y + b.y }; }
+static vec2 operator/(vec2 a, vec2 b) { return { a.x / b.x, a.y / b.y }; }
+static vec2 operator/(vec2 a, double b) { return { a.x / b, a.y / b }; }
+struct vec4 { float r; };
+struct sampler2D {};
+static double mod(double a, double b) { return a - b * std::floor(a / b); }
+static const int kWidth = 16, kRows = 2, kStride = kWidth / kGroup * (kGroup + 1);
+static std::vector<unsigned char> tex(kStride * kRows);
+static sampler2D tex_y;
+static vec2 tex_step(1.0 / (kStride - 1), 1.0 / (kRows - 1));
+/* nearest sampling of a GL_LUMINANCE texture as wide as the stride */
+static vec4 texture2D(sampler2D, vec2 c)
+{
+	return { tex[static_cast<int>(std::floor(c.y * kRows)) * kStride + static_cast<int>(std::floor(c.x * kStride))] /
+		 255.0f };
+}
+#include "rawpx.inc"
+#ifndef NO_RAWPAIR
+#include "rawpair.inc"
+#endif
+int main()
+{
+	const int lowBits = kBits - 8;
+	int v[kRows][kWidth];
+	for (int y = 0; y < kRows; y++) {
+		for (int x = 0; x < kWidth; x++) {
+			v[y][x] = (x * (kBits == 10 ? 37 : 389) + y * 211 + 5) % (1 << kBits);
+			unsigned char *g = &tex[y * kStride + x / kGroup * (kGroup + 1)];
+			g[x % kGroup] = v[y][x] >> lowBits;
+			g[kGroup] |= (v[y][x] & ((1 << lowBits) - 1)) << (lowBits * (x % kGroup));
+		}
+	}
+	/* the shader's values are on the 8-bit scale: v / 2^(bits - 8) / 255 */
+	const double scale = 255.0 * (1 << lowBits);
+	int px = 0, pair = 0;
+	for (int y = 0; y < kRows; y++) {
+		for (int x = 0; x < kWidth; x++) {
+			if (std::fabs(rawpx(vec2(x, y)) * scale - v[y][x]) > 0.05)
+				px++;
+#ifndef NO_RAWPAIR
+			if (x % 2 == 0) {
+				vec2 r = rawpair(vec2(x, y));
+				pair += (std::fabs(r.x * scale - v[y][x]) > 0.05) + (std::fabs(r.y * scale - v[y][x + 1]) > 0.05);
+			}
+#endif
+		}
+	}
+#ifndef NO_RAWPAIR
+	std::printf("%d %d\n", px, pair);
+#else
+	std::printf("%d absent\n", px);
+#endif
+}
+EOH
+# both formats must read every pixel whole through rawpx() and rawpair(); the full resolution path must fetch its
+# pixels through rawpx(), the 2x2 binning path its quads through rawpair()
+check_lowbits() {
+	sh=$S/src/libcamera/shaders/bayer_1x_packed.frag n=0
+	awk '/^float rawpx\(/ { f = 1 } f { print } f && /^}/ { exit }' "$sh" > "$W/rawpx.inc"
+	grep -q '^}' "$W/rawpx.inc" || { echo "FAIL: no rawpx() found in $sh"; exit 1; }
+	awk '/^vec2 rawpair\(/ { f = 1 } f { print } f && /^}/ { exit }' "$sh" > "$W/rawpair.inc"
+	for m in RAW10P RAW12P; do
+		np=; [ -s "$W/rawpair.inc" ] || np=-DNO_RAWPAIR
+		"$CXX" -std=c++17 -w -I"$W" -D$m $np -o "$W/lowbits" "$W/lowbits.cpp" ||
+			{ echo "FAIL: the harness does not compile from $sh"; exit 1; }
+		got=$("$W/lowbits")
+		[ "${got% *}" = 0 ] && echo "  ok: $m: rawpx() reads all bits of the 32 pixels" ||
+			{ echo "  FAIL: $m: rawpx() reads ${got% *} of the 32 pixels wrong"; n=$((n + 1)); }
+		case ${got#* } in
+		0) echo "  ok: $m: rawpair() reads all bits of the 32 pixels";;
+		absent) echo "  FAIL: $m: no rawpair()"; n=$((n + 1));;
+		*) echo "  FAIL: $m: rawpair() reads ${got#* } of the 32 pixels wrong"; n=$((n + 1));;
+		esac
+	done
+	grep -q '^[[:space:]]*#define fetch(x, y) rawpx(' "$sh" && echo "  ok: the full resolution path fetches through rawpx()" ||
+		{ echo "  FAIL: the full resolution path does not fetch through rawpx()"; n=$((n + 1)); }
+	awk '/^vec3 quad\(/ { f = 1 } f { print } f && /^}/ { exit }' "$sh" | grep -q 'rawpair(' &&
+		echo "  ok: the binning path reads its quads through rawpair()" ||
+		{ echo "  FAIL: the binning path does not read its quads through rawpair()"; n=$((n + 1)); }
 	return $n
 }
 
