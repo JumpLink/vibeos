@@ -4476,7 +4476,7 @@ msgstr "Botón de cerrar en las barras de título"
 msgid ""
 "Automatic shows it while a mouse or touchpad is connected or the phone is "
 "docked to a display."
-msgstr "Automático lo muestra mientras haya un ratón o un panel táctil conectado o el teléfono esté acoplado a una pantalla."
+msgstr "Automática lo muestra mientras haya un ratón o un panel táctil conectado o el teléfono esté acoplado a una pantalla."
 
 #: src/ns-system.c
 msgid "For a Bluetooth or USB mouse, touchpad or keyboard."
