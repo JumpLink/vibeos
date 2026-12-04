@@ -422,8 +422,8 @@ static void
 set_rate (Parallax *p, int hz)
 {
   char v[16];
-  if (p->iio)               /* a reading for each filter step while it moves, fewer at rest */
-    accel_iio_set_interval (p->iio, G_USEC_PER_SEC / hz);
+  if (p->iio)               /* a reading for each filter step while it moves, fewer at rest, none while held */
+    accel_iio_set_interval (p->iio, p->held ? 0 : G_USEC_PER_SEC / hz);
   int fd = p->rate ? open (p->rate, O_WRONLY) : -1;
   if (fd < 0)
     return;
@@ -665,7 +665,7 @@ parallax_hold (Parallax *p, bool hold)
     p->release_t = 0;               /* held where a release had got to */
     follow_stop (p);
     if (p->running)
-      set_rate (p, RATE_IDLE);      /* nothing reads it until the hold ends */
+      set_rate (p, RATE_IDLE);      /* held: the reader's thread pauses, and the hold's end wakes it */
     return;
   }
   if (!p->running)
@@ -1068,7 +1068,7 @@ parallax_run (Parallax *p, bool run)
   set_rate (p, run ? RATE_RUN : RATE_IDLE);
   if (run) {
     if (p->accel[0])
-      p->iio = accel_iio_start (p->accel, G_USEC_PER_SEC / RATE_RUN);
+      p->iio = accel_iio_start (p->accel, p->held ? 0 : G_USEC_PER_SEC / RATE_RUN);
     ssc_start (p);
     follow_start (p);
   } else {

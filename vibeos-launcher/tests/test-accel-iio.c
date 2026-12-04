@@ -109,6 +109,31 @@ test_interval (void)
   axes_free (a);
 }
 
+/* interval 0 pauses: no reading for as long as it stands, one at once when an interval is set again, and stopping
+ * a paused reader does not wait */
+static void
+test_pause (void)
+{
+  Axes *a = axes_new ();
+  axes_write (a, 1, 1, 1);
+  AccelIio *r = accel_iio_start (a->files, 1000);
+  g_assert_true (wait_for (r, 1, 1, 1));
+  accel_iio_set_interval (r, 0);
+  g_usleep (50000);                       /* a reading under way may still land */
+  axes_write (a, 2, 2, 2);
+  g_usleep (200000);
+  double g[3];
+  g_assert_true (accel_iio_latest (r, g));
+  g_assert_cmpfloat (g[0], ==, 1);        /* paused: the new values are not read */
+  accel_iio_set_interval (r, 1000);
+  g_assert_true (wait_for (r, 2, 2, 2));
+  accel_iio_set_interval (r, 0);
+  gint64 t = g_get_monotonic_time ();
+  accel_iio_stop (r);
+  g_assert_cmpint (g_get_monotonic_time () - t, <, G_USEC_PER_SEC / 10);
+  axes_free (a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -116,5 +141,6 @@ main (int argc, char **argv)
   g_test_add_func ("/accel-iio/reads", test_reads);
   g_test_add_func ("/accel-iio/missing", test_missing);
   g_test_add_func ("/accel-iio/interval", test_interval);
+  g_test_add_func ("/accel-iio/pause", test_pause);
   return g_test_run ();
 }

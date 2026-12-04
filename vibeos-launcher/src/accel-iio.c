@@ -50,6 +50,11 @@ reader (gpointer data)
   AccelIio *a = data;
   g_mutex_lock (&a->lock);
   while (!a->stop) {
+    /* interval 0: no readings, the thread sleeps until a nonzero one is set (or stop) */
+    while (!a->stop && a->interval <= 0)
+      g_cond_wait (&a->wake, &a->lock);
+    if (a->stop)
+      break;
     gint64 start = g_get_monotonic_time ();
     g_mutex_unlock (&a->lock);
     double g[3];
