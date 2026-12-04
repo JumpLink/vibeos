@@ -23,13 +23,17 @@
 // only. AdwAlertDialog has no × in either case: it ends with its response buttons.
 //
 // The user's own layout is saved and put back as SingleStack._set (stack.js) does with its keys; one the user changes
-// while we hold ":" is theirs from then on (put back at the end, not overwritten by the old one).
+// while we hold ":" is theirs from then on (put back at the end, not overwritten by the old one). The shell never calls
+// disable() at a logout, a reboot or a crash, so ":" can outlive us in dconf: the layout is also kept in
+// vibeos.Interface saved-button-layout, written before ":" is, and a ":" found at the next start is ours, not theirs.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 
 const WM_SCHEMA = 'org.gnome.desktop.wm.preferences';
 const LAYOUT_KEY = 'button-layout';
 const INTERFACE_SCHEMA = 'vibeos.Interface';
 const MODE_KEY = 'window-close-button';
+const SAVED_KEY = 'saved-button-layout';
 
 // a layout with no button at all
 export const NO_BUTTONS = ':';
@@ -57,8 +61,16 @@ export class CloseButton {
         this._written = null;
         this._interface = null;
         const source = Gio.SettingsSchemaSource.get_default();
-        if (source.lookup(INTERFACE_SCHEMA, true)?.has_key(MODE_KEY))
+        const schema = source.lookup(INTERFACE_SCHEMA, true);
+        if (schema?.has_key(MODE_KEY))
             this._interface = new Gio.Settings({schema_id: INTERFACE_SCHEMA});
+        this._keeps = !!schema?.has_key(SAVED_KEY);
+
+        // ":" at the start is ours, left by a session that did not end through destroy(): theirs is in the saved key
+        if (this._user?.get_string()[0] === NO_BUTTONS) {
+            const saved = this._keeps ? this._interface.get_string(SAVED_KEY) : '';
+            this._user = saved ? new GLib.Variant('s', saved) : null;
+        }
 
         this._interface?.connectObject(`changed::${MODE_KEY}`, () => this._apply(), this);
         this._seat?.connectObject('notify::touch-mode', () => this._apply(), this);
@@ -88,8 +100,15 @@ export class CloseButton {
 
     _write(layout) {
         this._written = layout;
+        // theirs first: ":" must never be in dconf without it
+        this._save(this._user?.get_string()[0] ?? '');
         if (this._wm.get_string(LAYOUT_KEY) !== layout)
             this._wm.set_string(LAYOUT_KEY, layout);
+    }
+
+    _save(layout) {
+        if (this._keeps && this._interface.get_string(SAVED_KEY) !== layout)
+            this._interface.set_string(SAVED_KEY, layout);
     }
 
     // the user's own layout, or GNOME's default where they have none
@@ -99,6 +118,7 @@ export class CloseButton {
             this._wm.set_value(LAYOUT_KEY, this._user);
         else
             this._wm.reset(LAYOUT_KEY);
+        this._save('');
     }
 
     _changed() {

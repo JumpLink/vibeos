@@ -43,5 +43,13 @@
         button-layout for it (and puts the layout the user had back when it is turned off). Dialogs shown over their
         app keep their own close button.</description>
     </key>
+    <key name="saved-button-layout" type="s">
+      <default>''</default>
+      <summary>The button layout the user had while the close button is hidden</summary>
+      <description>Internal. While window-close-button hides the close button, the shell writes the layout ":" to
+        org.gnome.desktop.wm.preferences button-layout and keeps the user's own layout here, so that a session that
+        ends without the shell turning the setting off (a logout, a reboot, a crash) does not lose it. Empty: none
+        saved, the layout is GNOME's default.</description>
+    </key>
   </schema>
 </schemalist>

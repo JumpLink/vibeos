@@ -6,6 +6,8 @@
 //   live      a mouse plugged in and out (touch-mode), the setting changed, in one session.
 //   own       the user's own layout: kept while the × shows, hidden over, put back at the end; one they change while it is
 //             hidden is the one put back.
+//   restart   the shell ends without destroy() (logout, reboot, crash) while the × is hidden: the next one finds ":" in
+//             dconf and puts the user's layout back (or the default, where they had none) whenever the × shows.
 //   absent    no vibeos.Interface key (second run): "auto", and no seat: a pointer.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -187,6 +189,53 @@ const fresh = new CloseButton(false, seat(true));
 check('none of theirs: hidden', layout() === NO_BUTTONS);
 fresh.destroy();
 check('none of theirs: reset, not written', wm.get_user_value('button-layout') === null && layout() === DEFAULT);
+
+// restart: the shell is gone with ":" in dconf; its signals die with it, nothing is put back
+const kill = button => {
+    button._interface?.disconnectObject(button);
+    button._seat?.disconnectObject(button);
+    button._wm.disconnectObject(button);
+};
+const saved = () => interfaceSettings.get_string('saved-button-layout');
+// [name, mode, docked, pointer] of the session after the restart, where the × shows
+const RESTARTS = [
+    ['docked', 'auto', true, false],
+    ['mouse', 'auto', false, true],
+    ['always', 'always', false, false],
+];
+for (const [own, mine] of [['their layout', OWN], ['no layout of theirs', null]]) {
+    for (const [name, mode, docked, pointer] of RESTARTS) {
+        if (mine)
+            wm.set_string('button-layout', mine);
+        else
+            wm.reset('button-layout');
+        setMode('auto');
+        const before = new CloseButton(false, seat(false));
+        check(`restart, ${own}: hidden before`, layout() === NO_BUTTONS && saved() === (mine ?? ''), saved());
+        kill(before);
+        setMode(mode);
+        const after = new CloseButton(docked, seat(pointer));
+        check(`restart, ${own}, ${name}: the × shows`, layout() === (mine ?? DEFAULT), layout());
+        check(`restart, ${own}, ${name}: theirs is back for good`, mine ?
+            wm.get_user_value('button-layout')?.get_string()[0] === mine : wm.get_user_value('button-layout') === null);
+        check(`restart, ${own}, ${name}: nothing left saved`, saved() === '', saved());
+        after.destroy();
+        check(`restart, ${own}, ${name}: destroy keeps it`, layout() === (mine ?? DEFAULT), layout());
+    }
+    // restarted into a session that hides it again: ":" is not taken for theirs
+    if (mine)
+        wm.set_string('button-layout', mine);
+    else
+        wm.reset('button-layout');
+    setMode('auto');
+    const before = new CloseButton(false, seat(false));
+    kill(before);
+    const again = new CloseButton(false, seat(false));
+    check(`restart, ${own}: hidden again`, layout() === NO_BUTTONS && saved() === (mine ?? ''), layout());
+    again.destroy();
+    check(`restart, ${own}: hidden again, destroy`, layout() === (mine ?? DEFAULT) && saved() === '', layout());
+}
+wm.reset('button-layout');
 
 // no seat: a pointer is assumed (no way to tell it is not there)
 setMode('auto');
