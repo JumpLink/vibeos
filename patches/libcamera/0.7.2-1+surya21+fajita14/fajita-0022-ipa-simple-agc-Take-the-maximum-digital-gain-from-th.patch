@@ -1,0 +1,260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pascal Garber <pascal@artandcode.studio>
+Date: Fri, 4 Dec 2026 08:21:19 +0100
+Subject: [PATCH] ipa: simple: agc: Take the maximum digital gain from the
+ tuning file
+
+When the sensor is at its longest exposure and highest analogue gain
+and the picture is still dark, the soft ISP adds up to 4x digital
+gain. A sensor whose own digital gain the kernel driver no longer
+sets to 4x, as the OnePlus 6T's imx371 and imx376 (their register is
+8.8 fixed point, and 1024 was 4x), leaves the ISP that much more to
+do: in a dark room the imx376 at 1x sensor digital gain and the ISP's
+4x gave an RGB mean of 8.9 to 9.2, with 16x 19.1 to 19.9, about what
+the 4x sensor digital gain gave before (14.7 to 17.1).
+
+Read the limit from the Agc tuning as maxDigitalGain, 4 by default,
+and set it to 16 for the imx371 and imx376.
+---
+ src/ipa/simple/algorithms/agc.cpp | 25 ++++++++---
+ src/ipa/simple/algorithms/agc.h   |  1 +
+ src/ipa/simple/data/imx371.yaml   |  3 ++
+ src/ipa/simple/data/imx376.yaml   |  3 ++
+ test/ipa/soft_simple_agc.cpp      | 70 +++++++++++++++++++++++++++----
+ 5 files changed, 89 insertions(+), 13 deletions(-)
+
+diff --git a/src/ipa/simple/algorithms/agc.cpp b/src/ipa/simple/algorithms/agc.cpp
+index eac4bf7..1ef4108 100644
+--- a/src/ipa/simple/algorithms/agc.cpp
++++ b/src/ipa/simple/algorithms/agc.cpp
+@@ -70,8 +70,12 @@ static constexpr float kExpMaxStep = 0.06;
+ static constexpr float kExpMaxStepFar = 0.25;
+ static constexpr float kExpProportionalGainFar = 0.12;
+ 
+-/* the most digital gain the ISP adds on top of the sensor's longest exposure and highest gain */
+-static constexpr double kMaxDigitalGain = 4.0;
++/*
++ * The most digital gain the ISP adds on top of the sensor's longest exposure and highest gain, unless the tuning
++ * file's maxDigitalGain says otherwise: a sensor whose own digital gain stays at unity (the OnePlus 6T's imx371
++ * and imx376 once their kernel driver no longer defaults it to 4x) leaves the ISP that much more to do.
++ */
++static constexpr double kDefaultMaxDigitalGain = 4.0;
+ 
+ /*
+  * Far from the target (an MSV error of kExposureFar or more) the exposure jumps by the ratio of the target mean to
+@@ -92,7 +96,8 @@ static constexpr double kMsvFloor = 1.05;
+ static constexpr double kMeanFarFraction = 0.8;
+ 
+ Agc::Agc()
+-	: exposureOptimal_(kDefaultExposureOptimal), meanOptimal_((kDefaultExposureOptimal - 0.5) / 5)
++	: exposureOptimal_(kDefaultExposureOptimal), meanOptimal_((kDefaultExposureOptimal - 0.5) / 5),
++	  maxDigitalGain_(kDefaultMaxDigitalGain)
+ {
+ }
+ 
+@@ -107,10 +112,18 @@ int Agc::init([[maybe_unused]] IPAContext &context, const ValueNode &tuningData)
+ 		return -EINVAL;
+ 	}
+ 
++	maxDigitalGain_ = tuningData["maxDigitalGain"].get<double>(kDefaultMaxDigitalGain);
++	if (maxDigitalGain_ < 1.0) {
++		LOG(IPASoftExposure, Error)
++			<< "Invalid maximum digital gain " << maxDigitalGain_ << ", expected 1.0 or more";
++		return -EINVAL;
++	}
++
+ 	/* the mean (0..1 above black) that gives an MSV of about the target, for the jumps: MSV ~ 5 * mean + 0.5 */
+ 	meanOptimal_ = std::max((exposureOptimal_ - 0.5) / 5, 0.05);
+ 
+-	LOG(IPASoftExposure, Debug) << "Exposure target " << exposureOptimal_ << ", mean " << meanOptimal_;
++	LOG(IPASoftExposure, Debug) << "Exposure target " << exposureOptimal_ << ", mean " << meanOptimal_
++				    << ", digital gain up to " << maxDigitalGain_;
+ 
+ 	return 0;
+ }
+@@ -151,7 +164,7 @@ void Agc::updateExposure(IPAContext &context, IPAFrameContext &frameContext, dou
+ 		const double e = std::clamp(want / base, expMin, static_cast<double>(cfg.exposureMax));
+ 		exposure = static_cast<int32_t>(e);
+ 		again = std::clamp(want / exposure, cfg.againMin, cfg.againMax);
+-		digital = std::clamp(want / (exposure * again), 1.0, kMaxDigitalGain);
++		digital = std::clamp(want / (exposure * again), 1.0, maxDigitalGain_);
+ 
+ 		state.exposure = exposure;
+ 		state.again = again;
+@@ -189,7 +202,7 @@ void Agc::updateExposure(IPAContext &context, IPAFrameContext &frameContext, dou
+ 			 * stayed dark indoors at the sensor's longest exposure
+ 			 * and highest gain: then the ISP adds up to 4x.
+ 			 */
+-			digital = std::min(digital * factor, kMaxDigitalGain);
++			digital = std::min(digital * factor, maxDigitalGain_);
+ 		} else if (exposure < context.configuration.agc.exposureMax) {
+ 			int32_t next = static_cast<int32_t>(exposure * factor);
+ 			exposure = std::max(next, exposure + 1);
+diff --git a/src/ipa/simple/algorithms/agc.h b/src/ipa/simple/algorithms/agc.h
+index 45915a6..2b766a0 100644
+--- a/src/ipa/simple/algorithms/agc.h
++++ b/src/ipa/simple/algorithms/agc.h
+@@ -31,6 +31,7 @@ private:
+ 
+ 	double exposureOptimal_;
+ 	double meanOptimal_;
++	double maxDigitalGain_;
+ };
+ 
+ } /* namespace ipa::soft::algorithms */
+diff --git a/src/ipa/simple/data/imx371.yaml b/src/ipa/simple/data/imx371.yaml
+index 5490fdb..6e1fc0b 100644
+--- a/src/ipa/simple/data/imx371.yaml
++++ b/src/ipa/simple/data/imx371.yaml
+@@ -5,6 +5,8 @@
+ # saturation 1.4 and contrast 1.1 instead.
+ # Agc target 1.1: provisional, not checked in daylight. The flat field was uneven (its two rotations differ by
+ # 29%), and the lens shading correction brightens the corners too much.
++# Agc maxDigitalGain 16: the sensor's digital gain stays at 1x, so the soft ISP adds the 4x it used to give
++# on top of its own 4x.
+ %YAML 1.1
+ ---
+ version: 1
+@@ -83,4 +85,5 @@ algorithms:
+       contrast: 1.1
+   - Agc:
+       target: 1.1
++      maxDigitalGain: 16
+ ...
+diff --git a/src/ipa/simple/data/imx376.yaml b/src/ipa/simple/data/imx376.yaml
+index c71c000..72a0d9a 100644
+--- a/src/ipa/simple/data/imx376.yaml
++++ b/src/ipa/simple/data/imx376.yaml
+@@ -4,6 +4,8 @@
+ # rotations averaged), applied at 80%. No colour matrix yet (identity, a placeholder for a ColorChecker measurement):
+ # saturation 1.4 and contrast 1.1 instead.
+ # Agc target 1.3: provisional, not checked in daylight. Af scans from lens code 400.
++# Agc maxDigitalGain 16: the sensor's digital gain stays at 1x, so the soft ISP adds the 4x it used to give
++# on top of its own 4x.
+ %YAML 1.1
+ ---
+ version: 1
+@@ -84,4 +86,5 @@ algorithms:
+       contrast: 1.1
+   - Agc:
+       target: 1.3
++      maxDigitalGain: 16
+ ...
+diff --git a/test/ipa/soft_simple_agc.cpp b/test/ipa/soft_simple_agc.cpp
+index 1d956f7..5a818f0 100644
+--- a/test/ipa/soft_simple_agc.cpp
++++ b/test/ipa/soft_simple_agc.cpp
+@@ -33,7 +33,8 @@ protected:
+ 	 * first of the five MSV bins, mean (bin + 0.5) / 60), the fraction `upper` of them in bin 14 (the second): its
+ 	 * MSV is 1 + upper
+ 	 */
+-	int32_t process(algorithms::Agc &agc, IPAContext &context, unsigned int bin, double upper, int32_t delivered)
++	int32_t process(algorithms::Agc &agc, IPAContext &context, unsigned int bin, double upper, int32_t delivered,
++			double gain = 1.0)
+ 	{
+ 		SwIspStats stats{};
+ 		stats.valid = true;
+@@ -42,19 +43,15 @@ protected:
+ 
+ 		IPAFrameContext &fc = context.frameContexts.alloc(frame_);
+ 		fc.sensor.exposure = delivered;
+-		fc.sensor.gain = 1.0;
++		fc.sensor.gain = gain;
+ 		ControlList metadata(controls::controls);
+ 		agc.process(context, frame_, fc, &stats, metadata);
+ 		frame_++;
+ 		return fc.sensor.exposure;
+ 	}
+ 
+-	int check(double target)
++	static void configure(IPAContext &context)
+ 	{
+-		ValueNode tuning;
+-		tuning.add("target", std::make_unique<ValueNode>(target));
+-
+-		IPAContext context(8);
+ 		/* as the IPA's configure() does */
+ 		context.activeState = {};
+ 		context.activeState.blc.level = kBlack;
+@@ -66,6 +63,15 @@ protected:
+ 		cfg.again10 = 1.0;
+ 		cfg.againMinStep = 0.06;
+ 		cfg.lineDuration = std::chrono::microseconds(10);
++	}
++
++	int check(double target)
++	{
++		ValueNode tuning;
++		tuning.add("target", std::make_unique<ValueNode>(target));
++
++		IPAContext context(8);
++		configure(context);
+ 
+ 		algorithms::Agc agc;
+ 		if (agc.init(context, tuning)) {
+@@ -112,12 +118,62 @@ protected:
+ 		return TestPass;
+ 	}
+ 
++	/*
++	 * A dark room at the sensor's longest exposure and highest gain: the jumps go on in the ISP's digital gain,
++	 * up to 4x, or the tuning file's maxDigitalGain. The frames all sit in the first bin above black (mean 0.5 / 60),
++	 * and the statistics see them before the digital gain: 14.4x brings them to the target's mean of 0.12.
++	 */
++	int checkDigital(double maxDigitalGain, double expected)
++	{
++		ValueNode tuning;
++		tuning.add("target", std::make_unique<ValueNode>(1.1));
++		if (maxDigitalGain)
++			tuning.add("maxDigitalGain", std::make_unique<ValueNode>(maxDigitalGain));
++
++		IPAContext context(8);
++		configure(context);
++		context.activeState.agc.exposure = 3000;
++		context.activeState.agc.again = 16.0;
++
++		algorithms::Agc agc;
++		if (agc.init(context, tuning)) {
++			std::cerr << "maxDigitalGain " << maxDigitalGain << " rejected" << std::endl;
++			return TestFail;
++		}
++
++		for (unsigned int i = 0; i < 4; i++)
++			process(agc, context, 0, 0, 3000, 16.0);
++
++		const double digital = context.activeState.agc.digitalGain;
++		if (std::abs(digital - expected) > 1e-6) {
++			std::cerr << "maxDigitalGain " << maxDigitalGain << ": digital gain " << digital << ", not "
++				  << expected << std::endl;
++			return TestFail;
++		}
++
++		return TestPass;
++	}
++
+ 	int run() override
+ 	{
+ 		for (double target : { 1.1, 1.3 }) {
+ 			if (check(target) != TestPass)
+ 				return TestFail;
+ 		}
++
++		if (checkDigital(0, 4.0) != TestPass || checkDigital(8.0, 8.0) != TestPass ||
++		    checkDigital(16.0, 14.4) != TestPass)
++			return TestFail;
++
++		ValueNode tuning;
++		tuning.add("maxDigitalGain", std::make_unique<ValueNode>(0.5));
++		IPAContext context(8);
++		algorithms::Agc agc;
++		if (!agc.init(context, tuning)) {
++			std::cerr << "maxDigitalGain 0.5 accepted" << std::endl;
++			return TestFail;
++		}
++
+ 		return TestPass;
+ 	}
+ 
+-- 
+2.56.1
+

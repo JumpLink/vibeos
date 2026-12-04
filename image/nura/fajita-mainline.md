@@ -23,7 +23,7 @@ and what is still open.
   by the repository's CI from branch `op6t-camera` (`817fd85e5ede`): `v7.4-wip` at `fb1b9ff838cf`, the CAMSS
   interconnect votes (from linux-media), Lolren's IMX371, IMX376 and IMX519 fixes, mojavemesa-lgtm's charger patches
   and an ath10k fix for the WLAN disconnect. With it go ModemManager `+fajita7`, NetworkManager `+fajita1` and
-  libcamera `+fajita10` with the 6T's tuning files; the libcamera the 6T should carry is `+fajita13` (#46's `+fajita12` and the shader's low bits). The
+  libcamera `+fajita10` with the 6T's tuning files; the libcamera the 6T should carry is `+fajita14` (#46's `+fajita12`, the shader's low bits and the digital gain limit from the tuning). The
   release's notes list every patch.
 - Command line: VibeOS 0.1.3's plus `fw_devlink.sync_state=timeout`.
 - Test variants ran with `fastboot boot` against the installed VibeOS 0.1.3 root. They differ only in the

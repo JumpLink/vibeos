@@ -33,3 +33,4 @@ fajita-0018-ipa-simple-awb-Balance-the-frames-too-dark-to-settle.patch
 fajita-0019-ipa-simple-agc-Jump-when-the-frame-is-far-darker-tha.patch
 fajita-0020-ipa-simple-Add-tuning-files-for-the-OnePlus-6T-s-sen.patch
 fajita-0021-libcamera-shaders-Read-the-low-bits-of-packed-raw-pi.patch
+fajita-0022-ipa-simple-agc-Take-the-maximum-digital-gain-from-th.patch

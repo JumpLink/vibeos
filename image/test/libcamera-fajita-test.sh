@@ -1,10 +1,10 @@
 #!/bin/sh
-# libcamera-fajita-test.sh: patches/libcamera/0.7.2-1+surya21+fajita13 applies to Debian's libcamera 0.7.2-1, starts
+# libcamera-fajita-test.sh: patches/libcamera/0.7.2-1+surya21+fajita14 applies to Debian's libcamera 0.7.2-1, starts
 # with the system image's +surya20 series and +surya21's GStreamer patch unchanged (every file byte for byte), and its
-# 21 OnePlus 6T patches do what the README says. One tree is built: Debian's own series, then the folder's series
-# one patch at a time. Just before the first patch of each of thirteen steps the step's check runs and must FAIL (the
-# tree is then what the series was without that step); after the whole series is applied all thirteen checks run and
-# must PASS. The thirteen checks, in series order:
+# 22 OnePlus 6T patches do what the README says. One tree is built: Debian's own series, then the folder's series
+# one patch at a time. Just before the first patch of each of fourteen steps the step's check runs and must FAIL (the
+# tree is then what the series was without that step); after the whole series is applied all fourteen checks run and
+# must PASS. The fourteen checks, in series order:
 #   sensors          0001-0004  imx371, imx376, imx519 get a camera sensor helper (Sony gain model 1024 / (1024 - code),
 #                               10-bit black level 64); imx371 and imx376 get sensor properties. Before: +surya20 and
 #                               +surya21 only, where the auto exposure computes NaN gains for them
@@ -20,6 +20,8 @@
 #   agc dark         0019       the exposure jumps from a frame at the mean sample value's floor and far under target
 #   tuning files     0020       imx371/imx376/imx519.yaml are installed and the soft ISP reads every key they hold
 #   low bits         0021       the packed raw shader reads all 10 or 12 bits of each pixel, in both of its paths
+#   digital gain     0022       the most digital gain the auto exposure adds comes from the tuning file, 16 for the
+#                               imx371 and imx376, 4 without the key
 # Most checks compile a small harness around the patched file's own lines with $CXX and feed it cases; the
 # checks that run later in the series than their patch (awb dark, awb settle, agc target, ...) must still hold on the
 # finished tree, where the harnesses read the lines as the later patches left them.
@@ -29,7 +31,7 @@
 # only the cache and a temporary directory.
 set -u
 T=$(cd "$(dirname "$0")/../.." && pwd)
-P=$T/patches/libcamera/0.7.2-1+surya21+fajita13
+P=$T/patches/libcamera/0.7.2-1+surya21+fajita14
 S20=$T/patches/libcamera/0.7.2-1+surya20 S21=$T/patches/libcamera/0.7.2-1+surya21
 C=${LC_SRC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/vibeos-test/libcamera-0.7.2-1}
 DSC=libcamera_0.7.2-1.dsc DSC_SHA256=b162125bb8d26641b3b71ed32d344a06ae7fb4e732043db7a081615ffd039983
@@ -39,7 +41,8 @@ FAILS=0
 # the steps: FIRST-PATCH:CHECK:MINIMUM-MISSES (the misses the check must show on the tree before the step)
 STEPS="0001:check_sensors:4 0005:check_awb_dark:1 0006:check_stats_window:1 0007:check_adjust:1 0008:check_agc_target:1
 0009:check_awb_settle:1 0010:check_contrast:1 0011:check_lsc:1 0017:check_pdaf:1 0018:check_awb_provisional:1
-0019:check_agc_dark:1 0020:check_tuning:1 0021:check_lowbits:1"
+0019:check_agc_dark:1 0020:check_tuning:1 0021:check_lowbits:1
+0022:check_digital_gain:1"
 command -v "$CXX" >/dev/null || { echo "FAIL: no C++ compiler ($CXX)"; exit 1; }
 mkdir -p "$C"
 # get NAME SHA1: the file as snapshot.debian.org stores it, by its sha1
@@ -55,7 +58,7 @@ echo "$DSC_SHA256  $C/$DSC" | sha256sum -c --quiet - || { echo "FAIL: $DSC is no
 awk '/^Checksums-Sha256:/ { s = 1; next } /^[^ ]/ { s = 0 } s { print $1 "  " C "/" $3 }' C="$C" "$C/$DSC" |
 	sha256sum -c --quiet - || { echo "FAIL: the source tarballs do not match $DSC"; exit 1; }
 
-# the series: +surya20's patches, +surya21's, then the 21 OnePlus 6T patches numbered 0001 to 0021
+# the series: +surya20's patches, +surya21's, then the 22 OnePlus 6T patches numbered 0001 to 0022
 n20=$(grep -c . "$S20/series") n21=$(grep -c . "$S21/series")
 [ "$(sed -n "1,${n20}p" "$P/series")" = "$(cat "$S20/series")" ] &&
 	[ "$(sed -n "$((n20 + 1)),$((n20 + n21))p" "$P/series")" = "$(cat "$S21/series")" ] &&
@@ -64,9 +67,9 @@ n20=$(grep -c . "$S20/series") n21=$(grep -c . "$S21/series")
 for f in $(cat "$S20/series"); do cmp -s "$P/$f" "$S20/$f" || { echo "  FAIL: $f is not +surya20's"; FAILS=$((FAILS + 1)); }; done
 for f in $(cat "$S21/series"); do cmp -s "$P/$f" "$S21/$f" || { echo "  FAIL: $f is not +surya21's"; FAILS=$((FAILS + 1)); }; done
 sed -n "$((n20 + n21 + 1)),\$p" "$P/series" | awk '{ n = $0; sub(/^fajita-/, "", n); sub(/-.*/, "", n)
-	if (n + 0 != NR || length(n) != 4) bad = 1 } END { exit bad || NR != 21 }' &&
-	echo "  ok: then 21 patches, fajita-0001 to fajita-0021, in order" ||
-	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0021"; FAILS=$((FAILS + 1)); }
+	if (n + 0 != NR || length(n) != 4) bad = 1 } END { exit bad || NR != 22 }' &&
+	echo "  ok: then 22 patches, fajita-0001 to fajita-0022, in order" ||
+	{ echo "  FAIL: the rest of the series is not fajita-0001 to fajita-0022"; FAILS=$((FAILS + 1)); }
 [ "$(LC_ALL=C ls "$P" | grep '\.patch$' | sort)" = "$(sort "$P/series")" ] && echo "  ok: series and the patch files match" ||
 	{ echo "  FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
 # five of the six lens shading patches are libcamera's own commits, cherry-picked with -x
@@ -364,7 +367,7 @@ struct Agc {
 	Agc();
 	int init(IPAContext &context, const ValueNode &tuningData);
 	void updateExposure(IPAContext &context, IPAFrameContext &frameContext, double exposureMSV, double mean);
-	double exposureOptimal_ = 0, meanOptimal_ = 0;
+	double exposureOptimal_ = 0, meanOptimal_ = 0, maxDigitalGain_ = 0;
 };
 #include "snippet.inc"
 }
@@ -844,7 +847,7 @@ struct IPAContext {
 struct IPAFrameContext { struct { int32_t exposure; double gain; } sensor; };
 #include "consts.inc"
 struct Agc {
-	double exposureOptimal_, meanOptimal_;
+	double exposureOptimal_, meanOptimal_, maxDigitalGain_ = 4.0;
 	void updateExposure(IPAContext &context, IPAFrameContext &frameContext, double exposureMSV, double mean);
 };
 #include "update.inc"
@@ -1016,6 +1019,97 @@ check_lowbits() {
 	awk '/^vec3 quad\(/ { f = 1 } f { print } f && /^}/ { exit }' "$sh" | grep -q 'rawpair(' &&
 		echo "  ok: the binning path reads its quads through rawpair()" ||
 		{ echo "  FAIL: the binning path does not read its quads through rawpair()"; n=$((n + 1)); }
+	return $n
+}
+
+# digital gain: agc.cpp as in agc target, with a tuning of TARGET and MAX ("-" for none); after init() the sensor is at
+# its longest exposure and highest analogue gain with the ISP's digital gain at DIGITAL, updateExposure() is fed frames
+# "MSV:MEAN", and the harness prints the digital gain after the last one, or the status of a rejected tuning
+cat > "$W/agc_dgain.cpp" <<'EOF'
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+struct Null { template<class T> Null &operator<<(const T &) { return *this; } };
+#define LOG(category, level) Null()
+struct Node {
+	const char *v = nullptr;
+	template<class T> T get(T def) const { return v ? static_cast<T>(std::atof(v)) : def; }
+};
+struct ValueNode {
+	const char *target, *maxDigitalGain;
+	Node operator[](const std::string &k) const
+	{
+		Node n;
+		n.v = k == "target" ? target : k == "maxDigitalGain" ? maxDigitalGain : nullptr;
+		return n;
+	}
+};
+struct IPAContext {
+	struct {
+		struct {
+			double againMin = 1, again10 = 1, againMax = 16, againMinStep = 0.06;
+			int32_t exposureMin = 4, exposureMax = 3000;
+		} agc;
+	} configuration;
+	struct { struct { int32_t exposure; double again, digitalGain; bool valid; } agc; } activeState;
+};
+struct IPAFrameContext { struct { int32_t exposure; double gain; } sensor; };
+namespace ipa::soft::algorithms {
+struct Agc {
+	Agc();
+	int init(IPAContext &context, const ValueNode &tuningData);
+	void updateExposure(IPAContext &context, IPAFrameContext &frameContext, double exposureMSV, double mean);
+	double exposureOptimal_ = 0, meanOptimal_ = 0, maxDigitalGain_ = 0;
+};
+#include "snippet.inc"
+}
+static const char *opt(const char *a) { return std::strcmp(a, "-") ? a : nullptr; }
+int main(int argc, char **argv)
+{
+	IPAContext ctx;
+	ipa::soft::algorithms::Agc a;
+	int rc = a.init(ctx, ValueNode{ opt(argv[1]), opt(argv[2]) });
+	if (rc) { std::printf("%d\n", rc); return 0; }
+	ctx.activeState.agc = { 3000, 16.0, std::atof(argv[3]), true };
+	for (int i = 4; i < argc; i++) {
+		double msv, mean;
+		std::sscanf(argv[i], "%lf:%lf", &msv, &mean);
+		IPAFrameContext fc{ { 3000, 16.0 } };
+		a.updateExposure(ctx, fc, msv, mean);
+	}
+	std::printf("%.1f\n", ctx.activeState.agc.digitalGain);
+}
+EOF
+# the tunings and frames, as "LABEL|TARGET MAX DIGITAL FRAMES|WANT"; then the imx371 and imx376 files must set 16
+check_digital_gain() {
+	a=$S/src/ipa/simple/algorithms/agc.cpp d=$S/src/ipa/simple/data
+	awk '/^static constexpr unsigned int kExposureBinsCount/ { f = 1 } /^void Agc::process\(/ { exit } f { print }' "$a" \
+		> "$W/snippet.inc"
+	grep -q 'Agc::init(' "$W/snippet.inc" || { echo "FAIL: no Agc::init() found in $a"; exit 1; }
+	"$CXX" -std=c++17 -w -I"$W" -o "$W/agc_dgain" "$W/agc_dgain.cpp" ||
+		{ echo "FAIL: the harness does not compile from $a"; exit 1; }
+	n=0
+	while IFS='|' read -r l s want; do
+		got=$("$W/agc_dgain" $s)
+		[ "$got" = "$want" ] && echo "  ok: $l" || { echo "  FAIL: $l: got '$got', want '$want'"; n=$((n + 1)); }
+	done <<'EOC'
+maxDigitalGain 16: all-dark frames jump the digital gain to 16|1.1 16 1 1:0.008 1:0.008 1:0.008|16.0
+no maxDigitalGain: the same frames stop at 4, as before|1.1 - 1 1:0.008 1:0.008 1:0.008|4.0
+maxDigitalGain 16: dim frames step the digital gain on past 4|1.1 16 4 0.75:0.1 0.75:0.1 0.75:0.1 0.75:0.1 0.75:0.1|4.3
+no maxDigitalGain: the same frames leave it at 4|1.1 - 4 0.75:0.1 0.75:0.1 0.75:0.1 0.75:0.1 0.75:0.1|4.0
+maxDigitalGain 1: the ISP adds no digital gain|1.1 1 1 1:0.008 1:0.008|1.0
+maxDigitalGain 0.5 is rejected|1.1 0.5 1 1:0.008|-22
+EOC
+	for f in imx371 imx376; do
+		awk '/^  - Agc:/ { on = 1; next } /^  - / { on = 0 } on && /^      maxDigitalGain:/ { m = $2 }
+		    END { exit m != 16 }' "$d/$f.yaml" 2>/dev/null && echo "  ok: $f.yaml sets maxDigitalGain 16" ||
+			{ echo "  FAIL: $f.yaml does not set maxDigitalGain 16"; n=$((n + 1)); }
+	done
 	return $n
 }
 
