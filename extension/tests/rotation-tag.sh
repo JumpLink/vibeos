@@ -13,7 +13,7 @@ src=$1
 here=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
 trap 'rm -rf "${t:?}"' EXIT
-cp "$here/rotation-tag.js" "$here/rotation-tag-stand-ins.js" "$src/service.js" "$t/"
+cp "$here/rotation-tag.js" "$here/rotation-tag-stand-ins.js" "$src/service.js" "$src/turns.js" "$t/"
 # the mutter builds' lists (image/mutter-patches-marker.sh) as they come out of patches/mutter, and older ones
 six='0001-clutter-blur-keep-the-blur-s-buffers-for-the-next-frame.patch
 0002-monitor-manager-let-the-compositor-keep-the-outputs-on.patch

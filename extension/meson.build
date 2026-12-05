@@ -106,6 +106,12 @@ if gjs.found()
   test('recents-arrivals', find_program('tests/recents-arrivals.sh'), args: [meson.current_source_dir()], timeout: 120)
 endif
 
+# a phone's turns as the panel's transforms, on a panel portrait or landscape in its natural orientation
+# (tests/rotation-turns.sh); needs gjs
+if gjs.found()
+  test('rotation-turns', find_program('tests/rotation-turns.sh'), args: [meson.current_source_dir()], timeout: 60)
+endif
+
 # a window's own orientation, its toplevel tag over its app's desktop file (tests/rotation-tag.sh); needs gjs
 if gjs.found()
   test('rotation-tag', find_program('tests/rotation-tag.sh'), args: [meson.current_source_dir()], timeout: 60)
