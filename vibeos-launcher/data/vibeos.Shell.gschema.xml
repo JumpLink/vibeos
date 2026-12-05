@@ -126,6 +126,11 @@
       <summary>Press and hold power button</summary>
       <description>What holding the power key for half a second does, with the screen on and on the lock screen (Settings &gt; System &gt; Gestures &gt; Press &amp; hold power button). 'power-menu': the power menu opens. 'vibe': Vibe listens, while the key is held and after it is let go, until the speaker pauses, from a dark screen too (on a locked phone Vibe only reads until the phone is unlocked); without Vibe installed, the power menu opens. Either way the power key and volume up together open the power menu, and a press that woke the screen opens no power menu.</description>
     </key>
+    <key name="power-hold-app" type="s">
+      <default>'vibeos.Agent.desktop'</default>
+      <summary>App the power button hold talks to</summary>
+      <description>The assistant (a desktop file id) that holding the power key talks to while power-key-hold is 'vibe'. It is told through its GApplication actions "hold" ((bb): held, locked) and "hold-cancel", on the bus name and object path GApplication derives from its id. Only an app whose desktop file says DBusActivatable=true is used, so that the first action waits for it while it starts; any other app, an empty value or an app that is not installed: holding the key opens the power menu. On a locked phone the app gets locked=true (the second value of "hold") and is trusted to keep to it: it only reads, takes no actions, and shows no window until the phone is unlocked.</description>
+    </key>
     <key name="side-key-app" type="s">
       <default>'vibeos.Camera.desktop'</default>
       <summary>Side button opens</summary>

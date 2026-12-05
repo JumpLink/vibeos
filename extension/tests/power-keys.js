@@ -3,7 +3,7 @@
 // (unlocked, locked, the screen off), the power menu instead (the default), Agent missing, power and volume up for the
 // power menu (together,
 // or one held and the other pressed later, with Agent listening already), power and volume down for a screenshot (only
-// together), a volume key on its own, and the double press. A release that never comes: a volume key's (the shell
+// together), a volume key on its own, and the double press; another assistant set in power-hold-app (D-Bus activatable or not). A release that never comes: a volume key's (the shell
 // was never told of one before 11-28, and a short press of the power key opened the power menu) and the power key's;
 // and the volume keys' grabs made to report releases, and given back to gnome-settings-daemon (a stand-in that grabs
 // the keys again on a change of their settings, as it does) when the extension is disabled. Agent is this test, on the
@@ -49,6 +49,13 @@ const UPOWER_IFACE = `<node>
 </node>`;
 
 const AGENT = 'vibeos.Agent.desktop';
+// another assistant, a dash in its id: GApplication's object path has an underscore there
+const OTHER = 'vibeos.test.Other-Agent.desktop';
+// an installed app, its desktop file saying DBusActivatable=@activatable
+const app = (id, activatable = true) => ({
+    get_id: () => id,
+    get_app_info: () => ({get_boolean: key => key === 'DBusActivatable' && activatable}),
+});
 let holds = [];
 let oldAgent = false;            // an Agent from before "hold-cancel": it refuses that action
 // feedbackd on the test's bus too, so that none is started: the long press's ticks
@@ -148,8 +155,10 @@ function check(what, got, want) {
 
 // a Power with only what the key's handler uses (its constructor builds the screen-off layer and talks to mutter),
 // wired as extension.js wires it: the chord, the power menu, KeyLaunch
-// @hold: vibeos.Shell power-key-hold, null for its default
-function phone({locked = false, hold = 'vibe', agentInstalled = true, asleep = false, oldAgent: old = false} = {}) {
+// @hold: vibeos.Shell power-key-hold, null for its default; @holdApp: power-hold-app, null for its default, installed
+// as an app D-Bus activatable or not (@holdAppActivatable) unless it is the empty value or 'vibeos.test.Missing.desktop'
+function phone({locked = false, hold = 'vibe', agentInstalled = true, asleep = false, oldAgent: old = false,
+    holdApp = null, holdAppActivatable = true, agentActivatable = true} = {}) {
     stopRepeat();
     ticks = 0;
     oldAgent = old;
@@ -188,12 +197,18 @@ function phone({locked = false, hold = 'vibe', agentInstalled = true, asleep = f
     else
         launch._settings.reset('power-key-hold');
     launch._settings.reset('power-double-press-app');
+    if (holdApp === null)
+        launch._settings.reset('power-hold-app');
+    else
+        launch._settings.set_string('power-hold-app', holdApp);
     power.doublePress = launch;
     state.apps.clear();
     if (agentInstalled)
-        state.apps.set(AGENT, {get_id: () => AGENT});
+        state.apps.set(AGENT, app(AGENT, agentActivatable));
+    if (holdApp === OTHER)
+        state.apps.set(OTHER, app(OTHER, holdAppActivatable));
     holds = [];
-    return {power, menu, chord, service};
+    return {power, menu, chord, service, launch};
 }
 
 // a Power watching the cover as its constructor starts it, its sleeps and wakes listed with their reasons
@@ -502,6 +517,67 @@ async function main() {
     await delivered();
     check('Agent not installed: held opens the power menu', [t.menu.opened, holds], [1, []]);
 
+    t = phone({agentActivatable: false});
+    check('Agent installed but not D-Bus activatable: the hold is not armed', t.launch.holdArmed, false);
+    press(t.power);
+    await wait(700);
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('Agent not D-Bus activatable: held opens the power menu', [t.menu.opened, holds], [1, []]);
+
+    t = phone();
+    check('power-hold-app by default: Vibe', [t.launch._settings.get_string('power-hold-app'), t.launch.holdArmed],
+        [AGENT, true]);
+
+    t = phone({holdApp: OTHER});
+    check('power-hold-app another activatable app: armed', t.launch.holdArmed, true);
+    press(t.power);
+    await wait(700);
+    await delivered();
+    check('power-hold-app another assistant: it opens and listens, Agent is not told',
+        [t.service.launched, holds], [[OTHER], ['other hold [true,false]']]);
+    t.launch._settings.reset('power-hold-app');
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('let go after the setting changed: the hold ends where it began',
+        [holds, t.menu.opened], [['other hold [true,false]', 'other hold [false,false]'], 0]);
+
+    t = phone({holdApp: OTHER, locked: true});
+    press(t.power);
+    await wait(700);
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('another assistant, locked: no window, it is told the phone is locked', [t.service.launched, holds],
+        [[], ['other hold [true,true]', 'other hold [false,true]']]);
+
+    t = phone({holdApp: OTHER, holdAppActivatable: false});
+    check('power-hold-app installed but not D-Bus activatable: not armed', t.launch.holdArmed, false);
+    press(t.power);
+    await wait(700);
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('power-hold-app not D-Bus activatable: held opens the power menu', [t.menu.opened, holds], [1, []]);
+
+    t = phone({holdApp: ''});
+    press(t.power);
+    await wait(700);
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('power-hold-app empty: held opens the power menu', [t.menu.opened, holds], [1, []]);
+
+    t = phone({holdApp: 'vibeos.test.Missing.desktop'});
+    press(t.power);
+    await wait(700);
+    release(t.power);
+    await wait(150);
+    await delivered();
+    check('power-hold-app not installed: held opens the power menu', [t.menu.opened, holds], [1, []]);
+
     t = phone({hold: 'power-menu', locked: true});
     press(t.power);
     await wait(700);
@@ -738,7 +814,16 @@ async function main() {
     c.stop();
 }
 
+const other = Gio.DBusExportedObject.wrapJSObject(AGENT_IFACE, {
+    Activate() {},
+    Open() {},
+    ActivateAction(name, params) {
+        holds.push(`other ${name}${params.length ? ` ${JSON.stringify(params.map(unpack)[0])}` : ''}`);
+    },
+});
 agent.export(Gio.DBus.session, '/vibeos/Agent');
+other.export(Gio.DBus.session, '/vibeos/test/Other_Agent');
+Gio.bus_own_name_on_connection(Gio.DBus.session, 'vibeos.test.Other-Agent', Gio.BusNameOwnerFlags.NONE, null, null);
 feedback.export(Gio.DBus.session, '/org/sigxcpu/Feedback');
 upower.export(Gio.DBus.session, '/org/freedesktop/UPower');
 Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.freedesktop.UPower', Gio.BusNameOwnerFlags.NONE, null, null);
