@@ -17,6 +17,13 @@
 # - Mobile data: the bearer stays up (on LTE it is the attach that calls and SMS ride on), but nothing goes out on it:
 #   with Wi-Fi gone the default route moves there, so an nft table drops output to the modem's net devices.
 # - The sensor hub (bcm4775: the sensors and GNSS) unbound, so its MCU stops.
+# - Android in Waydroid held in Doze (dumpsys deviceidle force-idle; "on": unforce), as Android itself does with the
+#   screen off. Its traffic is forwarded through the host's NAT, not the host's output, so the drop above does not
+#   hold it, and over LTE every keepalive and retry brought the radio up: the modem then reports the SAR sensor's
+#   on/off and its CLTCP state, two wakes, and in each wake Android sent again (2026-12-06: ~50 wakes an hour, 97 %
+#   of what went out on rmnet0). Doze stops the apps' background traffic; Google Play services stays exempt, and a
+#   high-priority push lets its app through for a while, so messages and calls from chat apps still come. The
+#   forward path stays open for them.
 # In gateway mode (a SIP gateway, when one runs on the phone, owns calls and SMS; Calls' daemon is then masked for the user)
 # calls arrive over Wi-Fi, so Wi-Fi and data stay.
 # Bluetooth stays as quick settings left it (since 2026-11-24: a car connects to the phone in a pocket, and music and
@@ -27,6 +34,7 @@
 SHUB=/sys/bus/spi/drivers/bcm4775-shub
 STATE=/run/s10e-minimal
 BAT=/sys/class/power_supply/max170xx_battery
+WAYDROID_LXC=/var/lib/waydroid/lxc
 log() { echo "s10e-minimal: $*"; }
 # the gauge at each end of a sleep: the journal's timestamps then give the drain while the screen was off
 battery() {
@@ -42,11 +50,22 @@ mark() {
 	grep -qx "$1" $STATE || echo "$1" >> $STATE
 }
 
+# android CMD: CMD in Waydroid's Android when its container runs, as waydroid shell does; 20 s at most
+android() {
+	[ -d $WAYDROID_LXC/waydroid ] && [ "$(lxc-info -P $WAYDROID_LXC -n waydroid -s -H 2>/dev/null)" = RUNNING ] || return 1
+	timeout 20 lxc-attach -P $WAYDROID_LXC -n waydroid --clear-env -v PATH=/system/bin:/system/xbin:/vendor/bin \
+		-v ANDROID_DATA=/data -v ANDROID_ROOT=/system -- /system/bin/sh -c "$1"
+}
+
 off() {
 	# what an "off" before this one turned off stays in $STATE: it is still off (the Wi-Fi modules gone, the hub
 	# unbound), so this one finds nothing of it to do, and "on" must still bring it back
 	again=
 	if [ -s $STATE ]; then again=" (off already: $(tr '\n' ' ' < $STATE| sed 's/ $//'))"; else : > $STATE; fi
+	# Android's Doze first, before Wi-Fi goes and its traffic moves to LTE
+	if android 'dumpsys deviceidle force-idle' > /dev/null 2>&1; then
+		mark android
+	fi
 	if [ "$(readlink /home/user/.config/systemd/user/calls-daemon.service)" = /dev/null ]; then
 		log "gateway mode: Wi-Fi and data stay"
 	else
@@ -83,6 +102,9 @@ on() {
 	fi
 	if grep -qx shub $STATE && [ ! -e $SHUB/spi1.0 ]; then
 		echo spi1.0 > $SHUB/bind
+	fi
+	if grep -qx android $STATE; then
+		android 'dumpsys deviceidle unforce' > /dev/null 2>&1 || log "Android's Doze not ended (Waydroid stopped meanwhile?)"
 	fi
 	# (an "off" before 2026-11-24 powered Bluetooth off, and wrote bt)
 	if grep -qx bt $STATE; then
