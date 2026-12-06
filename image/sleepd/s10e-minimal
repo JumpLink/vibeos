@@ -24,6 +24,10 @@
 #   of what went out on rmnet0). Doze stops the apps' background traffic; Google Play services stays exempt, and a
 #   high-priority push lets its app through for a while, so messages and calls from chat apps still come. The
 #   forward path stays open for them.
+#   Android sits behind the host's NAT and sees no change when the host moves between Wi-Fi and LTE, so its long-lived
+#   connections (Google's push link above all) die silently with the old NAT source and come back only after their
+#   backoff (20 min and more): its link is bounced after each move (off: Wi-Fi gone; on: Wi-Fi's route back), so it
+#   connects again at once.
 # In gateway mode (a SIP gateway, when one runs on the phone, owns calls and SMS; Calls' daemon is then masked for the user)
 # calls arrive over Wi-Fi, so Wi-Fi and data stay.
 # Bluetooth stays as quick settings left it (since 2026-11-24: a car connects to the phone in a pocket, and music and
@@ -57,6 +61,11 @@ android() {
 		-v ANDROID_DATA=/data -v ANDROID_ROOT=/system -- /system/bin/sh -c "$1"
 }
 
+# android_moved: Android's link bounced, so it sees a new network after the host moved between Wi-Fi and LTE
+android_moved() {
+	android 'ip link set eth0 down; sleep 1; ip link set eth0 up' > /dev/null 2>&1 || log "Android's link not bounced"
+}
+
 off() {
 	# what an "off" before this one turned off stays in $STATE: it is still off (the Wi-Fi modules gone, the hub
 	# unbound), so this one finds nothing of it to do, and "on" must still bring it back
@@ -85,6 +94,9 @@ off() {
 		}
 		EOF
 		[ $? -ne 0 ] || mark data
+		if grep -qx wifi $STATE && grep -qx android $STATE; then
+			android_moved
+		fi
 	fi
 	if [ -e $SHUB/spi1.0 ]; then
 		echo spi1.0 > $SHUB/unbind && mark shub
@@ -105,6 +117,14 @@ on() {
 	fi
 	if grep -qx android $STATE; then
 		android 'dumpsys deviceidle unforce' > /dev/null 2>&1 || log "Android's Doze not ended (Waydroid stopped meanwhile?)"
+		# once the host's route is Wi-Fi's again (NetworkManager connects ~8 s after the modules are back), 20 s at most
+		if grep -qx wifi $STATE; then
+			i=0
+			while [ $i -lt 20 ] && ip -4 route get 192.0.2.1 2>/dev/null | grep -q 'dev rmnet'; do
+				sleep 1; i=$((i + 1))
+			done
+			android_moved
+		fi
 	fi
 	# (an "off" before 2026-11-24 powered Bluetooth off, and wrote bt)
 	if grep -qx bt $STATE; then
