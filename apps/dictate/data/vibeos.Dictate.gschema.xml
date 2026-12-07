@@ -181,7 +181,7 @@
     <key name="first-run" type="b">
       <default>true</default>
       <summary>Vibe's introduction is still to come</summary>
-      <description>While true, Vibe introduces itself the next time the session starts or the app opens (its language, speed, what it may use and the voice sample). The key goes false as soon as the introduction is shown (its window in front, Vibe's voice saying a step, or words heard), however far it then gets: it plays once per install. One never shown is still to come.</description>
+      <description>While true, Vibe introduces itself the next time it is opened from the apps (its language, speed, what it may use and the voice sample). The key goes false as soon as the introduction is shown (its window in front, Vibe's voice saying a step, or words heard), however far it then gets: it plays once per install. One never shown is still to come.</description>
     </key>
     <key name="voice-match" type="b">
       <default>false</default>

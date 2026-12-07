@@ -3037,10 +3037,10 @@ on_window_map (GtkWidget *window, Window *self)
  * session (an S20, 11-27).
  *
  * Seen is shown, not suspended (the shell suspends a window it hides) and in front: Recents, the shade and the lock
- * screen take the focus (on_window_active says the same). A window never in front, as one shown at login under the
- * lock screen, is out of sight. The conversation is kept on the phone (dictate-history.h), so a window closed this
- * way opens again as it was, as after Recents closed it. A window never shown (a call announced, the power key held
- * on a locked phone) goes by close_idle () instead. */
+ * screen take the focus (on_window_active says the same). A window never in front is out of sight. The conversation
+ * is kept on the phone (dictate-history.h), so a window closed this way opens again as it was, as after Recents
+ * closed it. A window never shown (a call announced, the power key held on a locked phone) goes by close_idle ()
+ * instead. */
 
 #define UNSEEN_CLOSE_S  60      /* out of sight and idle this long, the window closes */
 

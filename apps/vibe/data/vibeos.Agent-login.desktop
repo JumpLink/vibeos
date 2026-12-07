@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Vibe
-Comment=Vibe at the session's start: its introduction while it is still to come, and with no window while Announce calls is on; with neither it ends at once
+Comment=Vibe at the session's start, for Announce calls only: with no window while it is on, ended at once while it is off; its introduction waits for it to be opened from the apps
 Exec=vibeos-vibe --login
 Icon=vibeos.Agent
 Terminal=false

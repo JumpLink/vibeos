@@ -4,21 +4,18 @@
 # xdg-autostart generator starts the session's entries (gnome-session 51), and it applies no condition here. It reads
 # no X-GNOME-AutostartCondition, and an AutostartCondition needs gnome-systemd-autostart-condition, which the image
 # does not have: without it the unit is started all the same. So an entry with either fails the test: it would start
-# at every login whatever it says. Then:
+# at every login whatever it says. In no case is a window shown at login, Vibe's introduction included: the owner,
+# 2026-12-07, "lets NOT start vibe on first boot". The introduction comes when Vibe is opened from the apps, so one
+# due at login is still due after it (first-run still true), and none was made (no "still to come" in the log). Then:
 #
-#   - a phone just installed (Vibe's introduction due, Announce calls off): the introduction is shown (the owner's
-#     design: Vibe speaks as soon as the phone starts), and its window, out of sight and idle, closes, and with it the
-#     app: no vibeos-vibe is left. Nothing here has the display's focus (no keyboard), as nothing of Vibe has it
-#     under the lock screen at login, no voice speaks (none is installed) and nothing is heard (no speech model): the
-#     introduction was never shown, so it is still due (first-run still true, and the app says so: "still to come").
-#     Shown (its window in front, its voice saying a step, words heard) it would be over for good at once, however
-#     far it got: it plays once per install. That is not tried here: no display here gives a window the focus;
-#   - a phone set up (the introduction over, Announce calls off): no vibeos-vibe is left, and no window was shown;
-#   - Announce calls on, the introduction over: exactly one vibeos-vibe is left, and it never showed a window;
-#   - Announce calls on, the introduction due: exactly one is left, and its introduction's window has closed.
+#   - a phone just installed (Vibe's introduction due, Announce calls off): no vibeos-vibe is left;
+#   - a phone set up (the introduction over, Announce calls off): no vibeos-vibe is left;
+#   - Announce calls on, the introduction over: exactly one vibeos-vibe is left, with no window;
+#   - Announce calls on, the introduction due: exactly one is left, with no window.
 #
 # "Left" is once that has settled, at most DICTATE_TEST_WAIT s (300: an emulated arm64 build is slow to start) after
-# the start. The app closes a window out of sight after DICTATE_TEST_UNSEEN_S s, which the test sets to 10.
+# the start, and with one left, 30 s more for a window that should not come. A window shown by mistake would close
+# out of sight after DICTATE_TEST_UNSEEN_S s, which the test sets to 10, so that one left behind cannot hide it.
 #
 # Everything is the test's own: a headless weston of a phone's size, a D-Bus (the system bus too), HOME, the XDG
 # directories and the settings (GSettings' keyfile backend, SCHEMA compiled). Without weston, dbus-daemon,
@@ -153,8 +150,7 @@ login () {
 		APPS="$APPS $!"
 	done
 	echo "test-login: $name: the session started $n entries (first-run $first, announce-calls $calls)"
-	# settled: none left; or the one left has its name, and its introduction's window, if there was one, is closed
-	# (with no introduction, 30 s more for a window that should not come)
+	# settled: none left; or the one left has its name, and 30 s more for a window that should not come
 	start=$(date +%s)
 	since=
 	while [ $(($(date +%s) - start)) -lt "$WAIT" ]; do
@@ -162,12 +158,8 @@ login () {
 		if [ "$running" = 0 ]; then
 			break
 		elif [ "$left" = 1 ] && [ "$running" = 1 ] && owned; then
-			if [ "$first" = true ]; then
-				[ "$(count "$CLOSED")" -ge 1 ] && break
-			else
-				since=${since:-$(date +%s)}
-				[ $(($(date +%s) - since)) -ge 30 ] && break
-			fi
+			since=${since:-$(date +%s)}
+			[ $(($(date +%s) - since)) -ge 30 ] && break
 		fi
 		sleep 1
 	done
@@ -180,35 +172,24 @@ login () {
 		fail "$name: $running vibeos-vibe still run after $(($(date +%s) - start)) s, not $left (see $home)"
 		ok=
 	fi
-	if [ "$first" = true ] && [ "$shown" = 0 ]; then
-		fail "$name: the introduction was due, but no window was shown at login (see $home)"
-		ok=
-	fi
-	if [ "$first" = false ] && [ "$shown" != 0 ]; then
-		fail "$name: the introduction was over, yet a window was shown at login (see $home)"
-		ok=
-	fi
-	if [ "$shown" != "$closed" ]; then
-		fail "$name: $shown windows shown, $closed closed out of sight: a window is left (see $home)"
+	if [ "$shown" != 0 ]; then
+		fail "$name: $shown windows shown at login, $closed of them closed out of sight (see $home)"
 		ok=
 	fi
 	if [ "$first" = true ] && [ "$(settings "$home" get vibeos.Dictate first-run)" != true ]; then
-		fail "$name: the introduction, unheard and unseen, is no longer due (see $home)"
+		fail "$name: the introduction, never opened from the apps, is no longer due (see $home)"
 		ok=
 	fi
-	if [ "$first" = true ] && [ "$(count "$SEEN")" != 0 ]; then
-		fail "$name: the introduction says it was shown, with nothing here to show it to (see $home)"
-		ok=
-	fi
-	if [ "$first" = true ] && [ "$shown" != 0 ] && [ "$(count "$DUE")" != "$shown" ]; then
-		fail "$name: $shown introductions went unseen, $(count "$DUE") said they are still to come (see $home)"
+	if [ "$(count "$SEEN")" != 0 ] || [ "$(count "$DUE")" != 0 ]; then
+		fail "$name: an introduction was made at login (see $home)"
 		ok=
 	fi
 	if grep -q 'CRITICAL' "$home"/app-*.log 2> /dev/null; then
 		fail "$name: criticals (see $home)"
 		ok=
 	fi
-	[ -n "$ok" ] && echo "test-login: ok: $name: $running left, $shown windows shown and closed"
+	[ -n "$ok" ] &&
+		echo "test-login: ok: $name: $running left, no window shown, first-run $(settings "$home" get vibeos.Dictate first-run)"
 	for p in $APPS; do
 		kill "$p" 2> /dev/null || true
 		wait "$p" 2> /dev/null

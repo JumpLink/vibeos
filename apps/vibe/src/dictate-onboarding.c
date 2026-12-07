@@ -825,7 +825,7 @@ intro_free (gpointer data)
   Intro *in = data;
 
   /* shown or over, first-run went false then (shown (), finish ()); never shown (never in front, nothing said or
-   * heard: the session's, under the lock screen with no voice, closed out of sight), it is still to come */
+   * heard: its window closed out of sight before anyone saw it), it is still to come */
   if (!in->met && !in->over)
     g_message ("intro: it went with nobody there: still to come");
   g_signal_handlers_disconnect_by_data (in->engine, in);
