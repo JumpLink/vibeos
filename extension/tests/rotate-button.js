@@ -4,7 +4,8 @@
 //
 //   A  in each corner of the screen as it is laid out: in from the phone's right edge (8 dp) and up from its bottom
 //      (28 dp) as the phone is held for that corner, a 44 dp circle, all on the screen
-//   B  shown: faded in within 200 ms (and a little); the phone in it starts in the screen's shape and turns, a quarter
+//   B  shown: faded in within 200 ms (and a little); the phone in it starts in the screen's other shape (the shape
+//      the screen has to the eye, held a quarter turned) and turns, a quarter
 //      turn clockwise for a positive angle (its right edge goes to the bottom); its accessible name "Rotate screen"
 //   C  the owner's two cases as pictures: a portrait screen, the phone turned left: bottom left, turning clockwise; a
 //      landscape screen, the phone turned back upright: top right, turning anticlockwise (start, halfway, turned)
@@ -138,6 +139,8 @@ export async function run() {
         return turned > 45;
     }, 1500);
     check('B the phone turns', turned > 45, `${turned}`);
+    check(`B the phone starts ${wide ? 'tall' : 'wide'}: the screen's shape to the eye, held a quarter turned`,
+        phone._wide === !wide, `${phone._wide ? 'wide' : 'tall'}`);
     await until(() => !actor.visible, 4000);
     check('B shown till hidden: no timeout of its own (rotation.js has it)', actor.visible);
 

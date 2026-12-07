@@ -1,9 +1,13 @@
 // Android's rotation suggestion button: with auto-rotate off (GNOME's orientation lock on) and the phone turned to the
 // other way, a small grey circle with a phone in it, in the corner that is bottom-right as the phone is held now. A tap
 // turns the screen that way at once and leaves auto-rotate off. rotation.js decides when it shows, in which corner, for
-// how long, and what a tap turns; this is the button. It fades in, and the phone in it turns a quarter from the way the
-// screen is now to the way the phone is held, the way the screen will turn (clockwise for a phone turned to the left,
-// as Android's icon does), again and again while it shows. Then it fades out, or goes at once.
+// how long, and what a tap turns; this is the button. It fades in, and the phone in it turns a quarter, the way the
+// screen will turn (clockwise for a phone turned to the left, as Android's icon does), from the shape the screen has
+// to the eye now to the shape it will have, again and again while it shows. Then it fades out, or goes at once.
+// The phone is drawn on the screen as it is laid out, which the eye sees a quarter turned: a portrait screen held
+// sideways looks wide, so the phone starts in the screen's other shape (tall there, as the phone is held) and turns
+// into the screen's own (which the eye sees as wide). The owner, 12-07: drawn in the screen's own shape it said
+// "change to portrait" on a portrait screen and "change to landscape" on a landscape one.
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
@@ -128,7 +132,8 @@ export class RotateButton {
         const monitor = Main.layoutManager.primaryMonitor;
         const [x, y] = buttonPosition(corner, monitor);
         this.actor.set_position(Math.round(x), Math.round(y));
-        this._phone.wide = monitor.width > monitor.height;
+        // the shape the screen has to the eye, held a quarter turned: the other one as the screen is laid out
+        this._phone.wide = monitor.width <= monitor.height;
         this._angle = angle;
         this._turn(0);
         if (!this.actor.visible) {
