@@ -1,0 +1,44 @@
+#!/bin/sh
+# The 0.1.8 one-zip installs (image/full-device.sh, vibeos-zip-divert) kept 1:0.1.8's login entry, which brought Vibe's
+# introduction up at the first login, out of the way: a local diversion (no rename) of the entry to
+# /etc/vibeos/zip-divert/PATH, where its original stays, and the zip's own windowless entry in its place. This
+# package's entry does that itself now (vibe-main.c: --login shows no window), so the diversion goes before the
+# unpack, and dpkg installs this package's entry at its path as for any other upgrade:
+#   - the zip's entry (its Exec line, exactly) gives its place back to a copy of the kept original, when that is the
+#     entry dpkg has on record (its md5): an unchanged conffile, which dpkg replaces with the new one, asking nothing.
+#     The zip's entry removed instead would be a conffile deleted locally, which dpkg keeps deleted (it asks, and
+#     keeps it so by default). The kept original stays where it is;
+#   - any other file there (changed since) is left to dpkg's own conffile question.
+# vibeos-zip-divert gives every path of /etc/vibeos/zip-divert.list its diversion again at each boot that has none
+# (it is pulled in with vibeos-device-setup.service, whose condition does not hold it back), so this path's line goes
+# from the list too.
+set -e
+
+F=/etc/xdg/autostart/vibeos.Agent-login.desktop
+KEPT=/etc/vibeos/zip-divert$F
+LIST=/etc/vibeos/zip-divert.list
+ZIP_EXEC='Exec=sh -c "if gsettings get vibeos.Dictate announce-calls | grep -qx true; then exec vibeos-vibe --background; fi"'
+
+case "$1" in
+install|upgrade)
+    if [ "$(dpkg-divert --list "$F")" = "local diversion of $F to $KEPT" ]; then
+        dpkg-divert --local --no-rename --remove "$F" > /dev/null
+        recorded=$(dpkg-query -W -f='${Conffiles}\n' vibeos-vibe 2> /dev/null |
+                   sed -n "s|^ $F \([0-9a-f]\{32\}\)\( .*\)\{0,1\}\$|\1|p")
+        if [ -f "$F" ] && grep -qxF "$ZIP_EXEC" "$F" && [ -f "$KEPT" ] && [ -n "$recorded" ] &&
+           [ "$(md5sum < "$KEPT" | cut -d' ' -f1)" = "$recorded" ]; then
+            cp "$KEPT" "$F"
+        fi
+    fi
+    # its line: the path alone, or with where the package's copy goes
+    RE="^$(echo "$F" | sed 's/[.]/\\./g')"
+    if [ -f "$LIST" ] && grep -q -e "$RE\$" -e "$RE[[:space:]]" "$LIST"; then
+        grep -v -e "$RE\$" -e "$RE[[:space:]]" "$LIST" > "$LIST.vibeos-vibe" || [ $? = 1 ]
+        mv "$LIST.vibeos-vibe" "$LIST"
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0
