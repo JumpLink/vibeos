@@ -10,6 +10,8 @@
 //             charger does; one without (the S20's) only on a charger: black after a start on the battery, the AOD
 //             at a plug while asleep, black at an unplug, a plug during the sleep's fade, a tablet's wake floor
 //   motion    a slide of the keys (keyboard/motion.js) goes out as vibeos.Shell's KeyboardMotion, its values kept
+//   claim     HandleKeyboard: an app's claim of the keys (keyboard/claims.js) is told to the keyboard, made and ended
+//             once each, given back with false, and ends when its caller leaves the bus
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
@@ -19,6 +21,8 @@ import {Power, State} from './p/power.js';
 import {Power as TabletPower} from './q/power.js';
 import {Service} from './p/service.js';
 import {KeyboardMotion} from './p/keyboard/motion.js';
+import {keyboardClaimed} from './p/keyboard/claims.js';
+import {claimsChanged} from './p/keyboard/keyboard.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
@@ -213,8 +217,34 @@ async function showing() {
     check('motion: KeyboardMotion sent', JSON.stringify(motions) ===
         JSON.stringify(['(iixus) [-48,812,5000000123000,200,"ease-out-cubic"]']), JSON.stringify(motions));
 
+    // HandleKeyboard, from callers of their own on the bus, each a connection that can leave it
+    const caller = () => Gio.DBusConnection.new_for_address_sync(
+        Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null),
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+    const handle = (c, on) => c.call('vibeos.Shell', '/vibeos/Shell', 'vibeos.Shell', 'HandleKeyboard',
+        new GLib.Variant('(sb)', ['test.vibeos.Claim', on]), null, Gio.DBusCallFlags.NO_AUTO_START, 2000, null);
+    const told = () => JSON.stringify(claimsChanged);
+    const first = caller();
+    await handle(first, true);
+    check('claim: made, and told', keyboardClaimed('test.vibeos.Claim') && told() === '["test.vibeos.Claim"]',
+        told());
+    check('claim: no other app\'s', !keyboardClaimed('test.vibeos.Other'));
+    await handle(first, true);
+    check('claim: made again, told once', told() === '["test.vibeos.Claim"]', told());
+    first.close_sync(null);
+    await wait(200);
+    check('claim: its caller left the bus: ended, and told', !keyboardClaimed('test.vibeos.Claim') &&
+        claimsChanged.length === 2, told());
+    const second = caller();
+    await handle(second, true);
+    await handle(second, false);
+    check('claim: given back with false', !keyboardClaimed('test.vibeos.Claim') && claimsChanged.length === 4, told());
+    await handle(second, true);
+
     service.destroy();
     check('the service gone: its handler too', power.handlerCount === 0, `${power.handlerCount}`);
+    check('the service gone: no claim of the keys left', !keyboardClaimed('test.vibeos.Claim'));
+    second.close_sync(null);
     await wait(100);
     let gone = false;
     try {

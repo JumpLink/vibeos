@@ -31,6 +31,7 @@ import {inHomeStrip} from '../task.js';
 import {SCALE, TABLET, dp} from '../units.js';
 import {extraKeyAt, extraKeys, formFactor, keyAt, measure, moreKeyAt, placeKeys, placeMoreKeys, stripSlots}
     from './geometry.js';
+import {keyboardClaimed} from './claims.js';
 import {KeyboardPalette} from './palette.js';
 import {ExtraKeysCanvas, KeysCanvas, labelWidth, MoreKeysPanel, NavCanvas, PressedKey, StripCanvas}
     from './renderer.js';
@@ -258,7 +259,9 @@ function touchId(event) {
 // An app whose desktop file says X-Vibeos-Keyboard=overlay has the keys over its window with no slide: it learns how
 // much of it the keys cover from vibeos.Shell's KeyboardOverlap (service.js) and makes room itself, as the Navi map
 // does. One that says X-Vibeos-Keyboard=fit, or whose id is in vibeos.Shell's keyboard-fit-apps, is fitted above the
-// keys instead, the shell's own way: its window is made smaller and grows back when they close.
+// keys instead, the shell's own way: its window is made smaller and grows back when they close. An app that can make
+// room only some of the time (an optional helper) says so while it runs instead, with vibeos.Shell's HandleKeyboard
+// (claims.js): its windows are then overlay ones, and fit or slide again once it gives the claim back or leaves the bus.
 const OVERLAY_KEY = 'X-Vibeos-Keyboard';
 const FIT_APPS_KEY = 'keyboard-fit-apps';
 
@@ -272,7 +275,23 @@ function keyboardKey(app) {
 }
 
 export function keyboardOverlays(window) {
-    return keyboardKey(windowApp(window)) === 'overlay';
+    const app = windowApp(window);
+    return keyboardKey(app) === 'overlay' || keyboardClaimed(app?.get_id()?.replace(/\.desktop$/, ''));
+}
+
+// An app's claim of the keys was made or ended (claims.js): with the keys up over one of its windows, the window is
+// placed again, as the keyboard would have placed it had it come up now: put back from a slide or a fit for its claim,
+// slid or fitted once the claim is gone.
+export function keyboardClaimChanged(appId) {
+    const keyboard = Main.keyboard._keyboard;
+    const window = keyboard?._focusWindow;
+    if (!keyboard?._kb || !window || !Main.keyboard.visible || Main.overview.visible ||
+        windowApp(window)?.get_id()?.replace(/\.desktop$/, '') !== appId)
+        return;
+    if (keyboardOverlays(window))
+        keyboard._animateWindow(window, false);
+    else
+        keyboard._animateWindow(window, true);
 }
 
 export function keyboardFits(window) {

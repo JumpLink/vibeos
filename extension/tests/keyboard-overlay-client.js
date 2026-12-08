@@ -2,7 +2,9 @@
 // chat's compose box). Run as `gjs -m keyboard-overlay-client.js APP_ID`. Says what the window sees of its own size:
 // "layout W H" for each size the toplevel is given (every configure that changes it), "alloc W H" for each size of
 // its widgets, and "field top|bottom has the focus". Driven by lines on stdin: focus-top, focus-bottom, unfocus, bounds (prints
-// "bounds top|bottom X Y W H", the field's box in the window), quit. Says "client up" once its window is shown.
+// "bounds top|bottom X Y W H", the field's box in the window), claim (vibeos.Shell's HandleKeyboard for its app id, from
+// a bus connection of its own: prints "claimed", or "claim failed" and why), drop (closes that connection, as a crash
+// would: prints "dropped"), quit. Says "client up" once its window is shown.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
@@ -51,6 +53,7 @@ app.connect('activate', () => {
     page.grab_focus();
     print('client up');
 
+    let claimBus = null;
     const input = new Gio.DataInputStream({base_stream: new Gio.UnixInputStream({fd: 0})});
     const read = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (stream, res) => {
         const [line] = stream.read_line_finish_utf8(res);
@@ -69,6 +72,27 @@ app.connect('activate', () => {
                 const [, r] = entry.compute_bounds(win);
                 print(`bounds ${name} ${r.get_x()} ${r.get_y()} ${r.get_width()} ${r.get_height()}`);
             }
+            break;
+        case 'claim':
+            claimBus = Gio.DBusConnection.new_for_address_sync(
+                Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null),
+                Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+                null, null);
+            claimBus.call('vibeos.Shell', '/vibeos/Shell', 'vibeos.Shell', 'HandleKeyboard',
+                new GLib.Variant('(sb)', [app.application_id, true]), null, Gio.DBusCallFlags.NO_AUTO_START, 5000, null,
+                (bus, res) => {
+                    try {
+                        bus.call_finish(res);
+                        print('claimed');
+                    } catch (e) {
+                        print(`claim failed ${e.message}`);
+                    }
+                });
+            break;
+        case 'drop':
+            claimBus?.close_sync(null);
+            claimBus = null;
+            print('dropped');
             break;
         default:
             app.quit();

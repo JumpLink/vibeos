@@ -7,7 +7,8 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {isAppWindow} from './appwindows.js';
-import {dismissKeyboard, keyboardOverlays} from './keyboard/keyboard.js';
+import {KeyboardClaims} from './keyboard/claims.js';
+import {dismissKeyboard, keyboardClaimChanged, keyboardOverlays} from './keyboard/keyboard.js';
 import {KeyboardMotion} from './keyboard/motion.js';
 import {LaunchTransition} from './launch.js';
 import {Navigation} from './navigation.js';
@@ -69,14 +70,24 @@ const IFACE = `<node>
     </method>
     <!-- how much of the window in front the on-screen keyboard covers: the logical pixels from the keys' top edge down
          to the window's bottom, 0 when the keyboard is down. A window the shell slides up over the keys, or fits
-         above them, is not counted; one whose app's desktop file says X-Vibeos-Keyboard=overlay is, and the app
-         makes room itself (keyboard.js). Changes are announced as the keyboard starts to come up and to go down,
-         and whenever the keys' height, the window in front or its size or place change while they are up (a turn of
-         the screen). -->
+         above them, is not counted; one whose app's desktop file says X-Vibeos-Keyboard=overlay, or whose app
+         claimed the keys (HandleKeyboard), is, and the app makes room itself (keyboard.js). Changes are announced
+         as the keyboard starts to come up and to go down, and whenever the keys' height, the window in front or its
+         size or place change while they are up (a turn of the screen), or a claim is made or ends. -->
     <property name="KeyboardOverlap" type="u" access="read"/>
-    <!-- the keys start to slide in or out, for a window whose app's desktop file says X-Vibeos-Keyboard=overlay, so
-         the app moves its own bottom with them on each frame rather than jumping to KeyboardOverlap
-         (keyboard/motion.js).
+    <!-- an app makes room for the on-screen keyboard itself while it runs: with on = true, the windows of app_id
+         (the caller's GApplication id, its desktop file's id without ".desktop") are what an X-Vibeos-Keyboard=overlay
+         app's are: the keys go over them with no slide and no fit, and KeyboardOverlap and KeyboardMotion are told for
+         them. It is for an app that can do it only some of the time (with an optional helper) and so cannot ship the
+         desktop key. on = false gives the keyboard back to the shell, and so does the caller leaving the bus (a crash
+         included): the windows are slid or fitted again, at once if the keys are up (keyboard/claims.js). -->
+    <method name="HandleKeyboard">
+      <arg type="s" name="app_id" direction="in"/>
+      <arg type="b" name="on" direction="in"/>
+    </method>
+    <!-- the keys start to slide in or out, for a window whose app's desktop file says X-Vibeos-Keyboard=overlay, or
+         whose app claimed the keys (HandleKeyboard), so the app moves its own bottom with them on each frame rather
+         than jumping to KeyboardOverlap (keyboard/motion.js).
          from, to: the keys' top edge above the window's bottom at the slide's start and end, in logical pixels,
          negative while it is below it; the keys cover max(0, edge) of the window, and at the end that is
          KeyboardOverlap. start: the slide's first frame, in microseconds of CLOCK_MONOTONIC, the clock of
@@ -172,6 +183,10 @@ export class Service {
         global.display.connectObject('notify::focus-window', () => this._updateOverlap(), this);
         this._impl = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
         this._impl.export(Gio.DBus.session, '/vibeos/Shell');
+        this._keyboardClaims = new KeyboardClaims(appId => {
+            keyboardClaimChanged(appId);
+            this._updateOverlap();
+        });
         this._motion = new KeyboardMotion((...motion) =>
             this._impl.emit_signal('KeyboardMotion', new GLib.Variant('(iixus)', motion)));
         // (a plain connect: the settings object is the service's own, and the AOD test has no shell to give it
@@ -425,6 +440,11 @@ export class Service {
         return list;
     }
 
+    HandleKeyboardAsync([appId, on], invocation) {
+        this._keyboardClaims.handle(appId, on, invocation);
+        invocation.return_value(null);
+    }
+
     TakeVolumeKeysAsync([appId, take], invocation) {
         this._giveVolumeKeysBack(appId);
         if (take) {
@@ -516,6 +536,7 @@ export class Service {
     destroy() {
         Main.keyboard.disconnectObject(this);
         this._motion.destroy();
+        this._keyboardClaims.destroy();
         global.display.disconnectObject(this);
         if (this._intervalId)
             this._vibeos.disconnect(this._intervalId);
