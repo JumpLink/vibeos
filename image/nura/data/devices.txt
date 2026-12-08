@@ -22,8 +22,12 @@
 #   volte     provision: the zip carries qcom-volte-provision, which sets the modem configuration (MBN) and the
 #             profiles VoLTE needs on a home network it knows (so far 1&1, measured on the OnePlus 6T); it changes
 #             nothing while 81voltd is masked or missing
-# nura               android                          dtb                                   layout                                       panels          dtbo    mask            watchdog  modemwake volte
-oneplus-fajita       fajita,OnePlus6T,OnePlus6TSingle -                                     -                                            -               clear   81voltd.service reset     settle    provision
+#   gnss      share: the zip adds gnss-share (not a Nura/pmOS package on this phone) and points geoclue's
+#             network-nmea source at its socket, with modem-gps off: this phone's modem fails both AGPS modes
+#             ("Failed to receive operation mode indication", reproduced with mmcli/qmicli, 2026-12-08) and
+#             geoclue's modem-gps source does not fall back to plain GPS when AGPS setup fails
+# nura               android                          dtb                                   layout                                       panels          dtbo    mask            watchdog  modemwake volte     gnss
+oneplus-fajita       fajita,OnePlus6T,OnePlus6TSingle -                                     -                                            -               clear   81voltd.service reset     settle    provision share
 oneplus-enchilada    enchilada,OnePlus6               -                                     -                                            -
 google-sargo         sargo                            -                                     -                                            -
 google-bonito        bonito                           -                                     -                                            -

@@ -314,7 +314,8 @@ def device_row(nura_dev):
                     'mask': [] if len(f) < 7 or f[6] == '-' else f[6].split(','),
                     'watchdog': len(f) > 7 and f[7] == 'reset',
                     'modemwake': len(f) > 8 and f[8] == 'settle',
-                    'volte': len(f) > 9 and f[9] == 'provision'}
+                    'volte': len(f) > 9 and f[9] == 'provision',
+                    'gnss': len(f) > 10 and f[10] == 'share'}
     return None
 
 
@@ -366,6 +367,27 @@ def modem_wake_hook(P):
     shutil.copyfile(os.path.join(HERE, 'files', 'modem-wake-settle'),
                     os.path.join(P, rel))
     os.chmod(os.path.join(P, rel), 0o755)
+
+
+def gnss_share_dropins(P):
+    """routes geoclue's modem-gps source around a modem's broken AGPS (table column gnss): this phone's QMI LOC
+    engine fails both agps-msb and agps-msa ("Failed to receive operation mode indication", reproduced on a 6T with
+    mmcli/qmicli, 2026-12-08) and geoclue's modem-gps source does not fall back to plain GPS when AGPS setup fails --
+    it gives up for the rest of the boot. gnss-share's "mm" driver asks ModemManager for plain gps-nmea only, never
+    AGPS, and republishes it on a socket geoclue's network-nmea source reads, the same pattern 90-vibeos-gnss.conf
+    uses for the BCM4775 devices (S10e, S20 FE). A systemd drop-in points gnss-share at our own config file instead
+    of overwriting /etc/gnss-share.conf, which belongs to the gnss-share package"""
+    drop = 'etc/systemd/system/gnss-share.service.d/50-vibeos-fajita.conf'
+    os.makedirs(os.path.dirname(os.path.join(P, drop)), exist_ok=True)
+    with open(os.path.join(P, drop), 'w') as f:
+        f.write('# device_driver=mm instead of gnss-share.conf\'s default "stm" (see gnss-share-fajita.conf)\n'
+                '[Service]\nExecStart=\nExecStart=/usr/bin/gnss-share -c /usr/share/vibeos-device/gnss-share-fajita.conf\n')
+    conf = 'usr/share/vibeos-device/gnss-share-fajita.conf'
+    os.makedirs(os.path.dirname(os.path.join(P, conf)), exist_ok=True)
+    shutil.copyfile(os.path.join(HERE, 'files', 'gnss-share-fajita.conf'), os.path.join(P, conf))
+    geo = 'etc/geoclue/conf.d/60-gnss-share-fajita.conf'
+    os.makedirs(os.path.dirname(os.path.join(P, geo)), exist_ok=True)
+    shutil.copyfile(os.path.join(HERE, 'files', '60-gnss-share-fajita.conf'), os.path.join(P, geo))
 
 
 def kernel_from_vmlinuz(v):
@@ -1031,6 +1053,9 @@ def build_payload(nura, args, P, kver, moddir, system_files, soc, skip=frozenset
     if row and row['modemwake']:
         modem_wake_hook(P)
         pl.carried.append(('modem wakeup systemd-sleep hook (table: modemwake settle)', 'vibeos'))
+    if row and row['gnss']:
+        gnss_share_dropins(P)
+        pl.carried.append(('gnss-share mm driver + geoclue network-nmea override (table: gnss share)', 'vibeos'))
     # 81voltd (VoLTE) looks for ModemManager's modem once and stays idle when ModemManager has not found it yet
     if '81voltd' in nura.pkgs:
         rel = 'etc/systemd/system/81voltd.service.d/50-vibeos-wait-modem.conf'
@@ -1058,7 +1083,7 @@ def build_payload(nura, args, P, kver, moddir, system_files, soc, skip=frozenset
     return pl, nfw, mask, hexa, ucm_fork
 
 
-def debian_debs(nura, args, out_dir, system):
+def debian_debs(nura, args, out_dir, system, row=None):
     want, why = [], {}
     for n in sorted(nura.pkgs):
         for d in DEBIAN_FOR.get(n, []):
@@ -1066,6 +1091,9 @@ def debian_debs(nura, args, out_dir, system):
                 want.append(d); why[d] = n
     if 'rmtfs' in nura.pkgs and 'qrtr-tools' not in want:
         want += ['qrtr-tools']; why['qrtr-tools'] = 'rmtfs (qrtr tools)'
+    # not a Nura/pmOS package this phone already has: added outright for the AGPS workaround (table: gnss share)
+    if row and row['gnss'] and 'gnss-share' not in want:
+        want += ['gnss-share']; why['gnss-share'] = 'table: gnss share (modem AGPS workaround)'
     if args.no_qbootctl and 'qbootctl' in want:
         want.remove('qbootctl')
     gaps = [(n, t) for n, t in NO_DEBIAN.items() if n in nura.pkgs]
@@ -1453,7 +1481,7 @@ def convert(args, out, srcs, url, stamp, tmpw, t0):
             open(os.path.join(kd, 'config-%s' % kver), 'wb').write(kin['config'][1])
     debsdir = os.path.join(tmpw, 'debs')
     log('Debian packages for the first boot')
-    ok, ddropped, gaps, missing = debian_debs(nura, args, debsdir, system)
+    ok, ddropped, gaps, missing = debian_debs(nura, args, debsdir, system, row)
     pkgname = 'vibeos-device-nura-%s' % dev
     # the release and the converter's revision too: a later release's or converter's package for the same Nura build
     # is a newer version

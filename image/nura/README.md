@@ -103,6 +103,12 @@ A `volte provision` row (the OnePlus 6T) gets `qcom-volte-provision`: for a home
 activates the modem configuration (MBN) that registers with IMS and sets the profiles VoLTE and mobile data need,
 each boot, as the modem forgets them; while 81voltd is masked or missing it changes nothing. The configurations
 and profiles it picks were measured on the 6T's modem, so other phones do not get it.
+A `gnss share` row (the OnePlus 6T) adds `gnss-share` (not a package the Nura/pmOS image has, so it goes straight
+into the Debian packages fetched for the first boot) and points geoclue's `network-nmea` source at its socket
+instead of its `modem-gps` source: this phone's modem fails both AGPS modes ("Failed to receive operation mode
+indication", reproduced with `mmcli`/`qmicli`, 2026-12-08), and geoclue's `modem-gps` source does not retry with
+plain GPS when AGPS setup fails there — it gives up for the rest of the boot. gnss-share's `mm` driver asks
+ModemManager for the modem's plain `gps-nmea` only, never AGPS.
 
 | Nura device | Phone | Checked |
 |---|---|---|
@@ -175,6 +181,10 @@ domain) with a consumer that never probes keeps the bootloader's settings, and i
   configurations and profiles: for a 1&1 SIM the configuration, IMS and attach profiles set and the modem online once,
   nothing changed when all is so already, for another network, a modem without the configuration, or while 81voltd
   is masked or missing.
+- `test/gnss-share-test.py` checks the `gnss` column of `data/devices.txt` (set for the 6T, not for the OnePlus 6)
+  and that `gnss_share_dropins()` writes the systemd drop-in (pointing gnss-share at our own config instead of
+  overwriting the package's `/etc/gnss-share.conf`), the `device_driver=mm` config and the geoclue override, the
+  same the second time.
 
 `zip-test.sh` and `qemu-boot.sh` need `NURA_WORK` (a work directory, about 20 GB), qemu-user-static with binfmt, and
 `sudo -n`; the other tests need only sh, awk or python3.
