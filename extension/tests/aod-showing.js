@@ -9,6 +9,7 @@
 //   plugged   power.js: a panel with a low power mode (the S10e's) shows the AOD on its battery as before, whatever the
 //             charger does; one without (the S20's) only on a charger: black after a start on the battery, the AOD
 //             at a plug while asleep, black at an unplug, a plug during the sleep's fade, a tablet's wake floor
+//   motion    a slide of the keys (keyboard/motion.js) goes out as vibeos.Shell's KeyboardMotion, its values kept
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import System from 'system';
@@ -17,6 +18,7 @@ import {Aod, Panel} from './a/aod.js';
 import {Power, State} from './p/power.js';
 import {Power as TabletPower} from './q/power.js';
 import {Service} from './p/service.js';
+import {KeyboardMotion} from './p/keyboard/motion.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
@@ -199,6 +201,17 @@ async function showing() {
     check('AodInterval: the change announced', JSON.stringify(intervals) === '[5]', JSON.stringify(intervals));
     vibeos.reset('aod-interval');
     await wait(100);
+
+    // KeyboardMotion: what keyboard/motion.js announces, on the bus as it was, a negative from and a 64-bit start too
+    const motions = [];
+    client.signal_subscribe('vibeos.Shell', 'vibeos.Shell', 'KeyboardMotion', '/vibeos/Shell', null,
+        Gio.DBusSignalFlags.NONE, (_c, _sender, _path, _iface, _signal, params) => {
+            motions.push(`${params.get_type_string()} ${JSON.stringify(params.deepUnpack())}`);
+        });
+    KeyboardMotion.announce(-48, 812, 5_000_000_123_000, 200, 'ease-out-cubic');
+    await wait(100);
+    check('motion: KeyboardMotion sent', JSON.stringify(motions) ===
+        JSON.stringify(['(iixus) [-48,812,5000000123000,200,"ease-out-cubic"]']), JSON.stringify(motions));
 
     service.destroy();
     check('the service gone: its handler too', power.handlerCount === 0, `${power.handlerCount}`);

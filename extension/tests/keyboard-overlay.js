@@ -13,6 +13,9 @@
 //   D  the keyboard closed: the window is back at its place, and it never changed its size.
 // An app whose desktop file says X-Vibeos-Keyboard=overlay:
 //   E  the bottom field takes the focus and the keyboard opens: the window does not move at all, and keeps its size.
+//      The keys' slide in and out is announced (keyboard/motion.js, vibeos.Shell's KeyboardMotion): its curve, its
+//      length, from where to where against the window's bottom, and a start the keys follow on every frame.
+// The plain and the fitted app hear of no slide: the shell moves their window itself.
 // An app whose desktop file says X-Vibeos-Keyboard=fit:
 //   F  the keyboard fits the window above the keys, as it did for every app once, and the window grows back.
 import Clutter from 'gi://Clutter';
@@ -133,6 +136,13 @@ export async function run() {
     const kb = await import(`file://${DIR}/ext/keyboard/keyboard.js`);
     const {dp} = await import(`file://${DIR}/ext/units.js`);
     standInForTheMobileShell();
+    const {KeyboardMotion} = await import(`file://${DIR}/ext/keyboard/motion.js`);
+    const iface = /const IFACE = `([\s\S]*?)`;/.exec(new TextDecoder().decode(
+        GLib.file_get_contents(`${DIR}/ext/service.js`)[1]))?.[1];
+    const signal = iface && Gio.DBusNodeInfo.new_for_xml(iface).lookup_interface('vibeos.Shell')
+        .lookup_signal('KeyboardMotion');
+    check('vibeos.Shell has the signal KeyboardMotion (iixus)',
+        signal?.args.map(a => a.signature).join('') === 'iixus');
     const swap = new kb.KeyboardSwap();
     check('the extension\'s keyboard is in', swap.active && keyboard()?.constructor.name.includes('VibeosKeyboard'));
     const monitor = Main.layoutManager.primaryMonitor;
@@ -196,6 +206,40 @@ export async function run() {
         // the size the client has, and was given
         const clientKeeps = () => client.layouts().length === layouts0 && client.allocs().length === allocs0;
 
+        // the slides announced (vibeos.Shell's KeyboardMotion), and the keys' place on each frame of a slide, at the
+        // frame clock's time (the time of the source dispatching the frame, which ticks the transition)
+        const motions = [], frames = [];
+        const motion = new KeyboardMotion((from, to, start, duration, curve) =>
+            motions.push({from, to, start, duration, curve, at: GLib.get_monotonic_time()}));
+        const keys = keyboard();
+        const framesId = keys.connect('notify::translation-y', () => {
+            const tick = GLib.main_current_source()?.get_time();
+            if (keys.get_transition('translation-y') && tick)
+                frames.push({tick, y: keys.translation_y, height: keys.height});
+        });
+        // Clutter's curves (clutter-easing.c), and the keys' edge above the window's bottom
+        const curves = {'ease-out-cubic': p => 1 - (1 - p) ** 3, 'ease-in-quad': p => p * p};
+        const edgeOf = (y, height) => frame0.y + frame0.height - (monitor.y + monitor.height - height + y);
+        // a slide announced as the keys made it: on each of its frames, the edge the announcement gives for the
+        // frame's time against where the keys were (the timeline counts in whole milliseconds)
+        const followed = m => {
+            const slide = frames.filter(f => f.tick >= m.start && f.tick <= m.start + m.duration * 1000 + 999);
+            const off = slide.map(f => {
+                const p = Math.min(1, (Math.floor(f.tick / 1000) * 1000 - m.start) / (m.duration * 1000));
+                return Math.abs(m.from + (m.to - m.from) * (curves[m.curve]?.(p) ?? NaN) - edgeOf(f.y, f.height));
+            });
+            const late = slide.length ? (m.at - slide[0].tick) / 1000 : NaN;
+            return {frames: slide.length, worst: Math.max(...off), late};
+        };
+        const finish = () => {
+            if (expect !== 'overlay')
+                check(`${label}: no slide announced, the shell moves the window itself`, motions.length === 0,
+                    JSON.stringify(motions));
+            motion.destroy();
+            keys.disconnect(framesId);
+            client.proc.force_exit();
+        };
+
         await until(() => client.lines.includes('client up'), 60000);
         client.send('bounds');
         await until(() => client.lines.filter(l => l.startsWith('bounds ')).length === 2, 10000);
@@ -243,7 +287,7 @@ export async function run() {
             await close();
             await until(() => sameFrame(), 5000);
             check(`${label} D: the keyboard closed: the window grew back`, sameFrame() && actor.translation_y === 0, state());
-            client.proc.force_exit();
+            finish();
             return;
         }
         await shot(`${label}-A-top-field`);
@@ -254,6 +298,8 @@ export async function run() {
         check(`${label} A: closed: still in place`, actor.translation_y === 0 && sameFrame() && clientKeeps(), state());
 
         // B
+        motions.length = 0;
+        frames.length = 0;
         events = await open('bottom');
         say('INFO', `${label} B: cursor events since the tap: ${events}`);
         await shot(`${label}-B-bottom-field`);
@@ -262,9 +308,30 @@ export async function run() {
         if (expect === 'overlay') {
             check(`${label} E: the window does not move`, actor.translation_y === 0 && actor.y === frame0.y, state());
             check(`${label} E: the window keeps its size`, sameFrame() && resized === 0 && clientKeeps(), state());
+            // the keys came up from the screen's bottom, ended where they cover `covered` of the window
+            const hidden = Math.round(edgeOf(keys.height, keys.height));
+            let m = motions.at(-1);
+            say('INFO', `${label} E: announced`, JSON.stringify(motions), `${frames.length} frames`);
+            check(`${label} E: the slide in announced: ease-out-cubic, 200 ms, from the screen's bottom to what the ` +
+                'keys cover',
+                m?.curve === 'ease-out-cubic' && m.duration === 200 && m.from === hidden &&
+                m.to === Math.round(covered), `${JSON.stringify(m)} hidden ${hidden} covered ${covered}`);
+            let f = m ? followed(m) : null;
+            check(`${label} E: announced at its first frame, and the keys followed it on every frame`,
+                f?.frames >= 3 && f.worst <= 1.5 && f.late >= 0 && f.late < 100, JSON.stringify(f));
+            motions.length = 0;
+            frames.length = 0;
             await close();
+            m = motions.at(-1);
+            say('INFO', `${label} E: announced`, JSON.stringify(motions), `${frames.length} frames`);
+            check(`${label} E: the slide out announced: ease-in-quad, 190 ms, back to the screen's bottom`,
+                m?.curve === 'ease-in-quad' && m.duration === 190 && m.from === Math.round(covered) && m.to === hidden,
+                `${JSON.stringify(m)} hidden ${hidden} covered ${covered}`);
+            f = m ? followed(m) : null;
+            check(`${label} E: the keys followed it on every frame`, f?.frames >= 3 && f.worst <= 1.5,
+                JSON.stringify(f));
             check(`${label} E: closed: still in place`, actor.translation_y === 0 && sameFrame() && clientKeeps(), state());
-            client.proc.force_exit();
+            finish();
             return;
         }
         const want = -Math.round(Math.min(covered, Math.max(0, cursorBottom() + dp(8) - top())));
@@ -310,7 +377,7 @@ export async function run() {
         check(`${label} D: the keyboard closed: the window is back at y=${frame0.y}`,
             !Main.keyboard.visible && actor.translation_y === 0 && actor.y === frame0.y, state());
         check(`${label} D: it never changed its size`, sameFrame() && resized === 0 && clientKeeps(), state());
-        client.proc.force_exit();
+        finish();
     }
 
     const only = GLib.getenv('OSK_ONLY');

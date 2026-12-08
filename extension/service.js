@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {isAppWindow} from './appwindows.js';
 import {dismissKeyboard, keyboardOverlays} from './keyboard/keyboard.js';
+import {KeyboardMotion} from './keyboard/motion.js';
 import {LaunchTransition} from './launch.js';
 import {Navigation} from './navigation.js';
 import {ORIENTATION_TAGS} from './rotation.js';
@@ -73,6 +74,27 @@ const IFACE = `<node>
          and whenever the keys' height, the window in front or its size or place change while they are up (a turn of
          the screen). -->
     <property name="KeyboardOverlap" type="u" access="read"/>
+    <!-- the keys start to slide in or out, for a window whose app's desktop file says X-Vibeos-Keyboard=overlay, so
+         the app moves its own bottom with them on each frame rather than jumping to KeyboardOverlap
+         (keyboard/motion.js).
+         from, to: the keys' top edge above the window's bottom at the slide's start and end, in logical pixels,
+         negative while it is below it; the keys cover max(0, edge) of the window, and at the end that is
+         KeyboardOverlap. start: the slide's first frame, in microseconds of CLOCK_MONOTONIC, the clock of
+         g_get_monotonic_time() and of a GdkFrameClock's frame time; announced at that frame, so it is in the past
+         when it arrives. duration: in milliseconds; 0 when the keys are there at once (animations off, or their
+         height changed while they are up). curve: the easing's name, as Clutter's AnimationMode and Adw.Easing
+         have it: 'ease-out-cubic' in, 'ease-in-quad' out, 'linear' for a jump; a swipe down let go eases out with
+         'ease-out-expo' back up or 'ease-out-back' down. At time t the edge is
+         from + (to - from) * curve((t - start) / duration). A slide that takes over one still running is announced
+         again, and so is one whose keys change height during it, with its start kept. While a swipe down holds the
+         keys under the finger nothing is announced; where it lets go is the next slide's from. -->
+    <signal name="KeyboardMotion">
+      <arg type="i" name="from"/>
+      <arg type="i" name="to"/>
+      <arg type="x" name="start"/>
+      <arg type="u" name="duration"/>
+      <arg type="s" name="curve"/>
+    </signal>
     <!-- true when the shell follows a window's toplevel tag "vibeos-orientation:landscape" or ":portrait" until the
          phone is next turned (rotation.js): with a mutter that has the tags and whose patch list, beside its library,
          has 0007 (share/vibeos/mutter-patches). Android apps' composer tags an app's window only for a shell that says
@@ -150,6 +172,8 @@ export class Service {
         global.display.connectObject('notify::focus-window', () => this._updateOverlap(), this);
         this._impl = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
         this._impl.export(Gio.DBus.session, '/vibeos/Shell');
+        this._motion = new KeyboardMotion((...motion) =>
+            this._impl.emit_signal('KeyboardMotion', new GLib.Variant('(iixus)', motion)));
         // (a plain connect: the settings object is the service's own, and the AOD test has no shell to give it
         // connectObject)
         this._intervalId = this._vibeos?.connect('changed::aod-interval', () =>
@@ -491,6 +515,7 @@ export class Service {
 
     destroy() {
         Main.keyboard.disconnectObject(this);
+        this._motion.destroy();
         global.display.disconnectObject(this);
         if (this._intervalId)
             this._vibeos.disconnect(this._intervalId);
