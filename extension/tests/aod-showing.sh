@@ -2,7 +2,8 @@
 # aod-showing.sh SOURCE_DIR: the AOD and its panel (aod.js) on fake /sys/bus/mipi-dsi trees: which panel gets the
 # panel's own clock and which the time drawn by the shell, and that time put into the panel's low power mode; and
 # vibeos.Shell AodShowing (service.js, from power.js's state) and AodInterval (vibeos.Shell aod-interval, Settings'
-# choice), which the sleep daemon reads before each sleep, on a bus of the test's own; and power.js's AOD on a charger only, for a panel without a low power mode. GNOME Shell's modules
+# choice), which the sleep daemon reads before each sleep, and that a KeyboardMotion is sent on the bus, on a bus of
+# the test's own; and power.js's AOD on a charger only, for a panel without a low power mode. GNOME Shell's modules
 # are stand-ins, GLib, Gio and GObject are real; no device, no shell.
 set -eu
 src=$1
@@ -52,6 +53,10 @@ export class EventEmitter {
 EOF
 printf "export const dismissKeyboard = () => {};\nexport const keyboardOverlays = () => false;\n" \
 	> "$t/p/keyboard/keyboard.js"
+# the keyboard's slides (keyboard/motion.js, its own test keyboard-overlay.sh): the service's announce kept, for the
+# test to announce one on the bus
+printf "export class KeyboardMotion {\n    constructor(announce) {\n        KeyboardMotion.announce = announce;\n    }\n\n    destroy() {}\n}\n" \
+	> "$t/p/keyboard/motion.js"
 printf "export class LaunchTransition {\n    cancelSplash() {}\n    destroy() {}\n}\n" > "$t/p/launch.js"
 printf "export const isAppWindow = () => false;\n" > "$t/p/appwindows.js"
 printf "export class Navigation {\n    setKeyguard() {}\n    destroy() {}\n}\n" > "$t/p/navigation.js"
