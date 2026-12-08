@@ -7,7 +7,7 @@
 #
 # Not run by meson: it starts a whole shell, and needs gjs with GTK 4 and dbus-daemon. Everything it runs is its own:
 # a session bus and a stand-in system bus, the runtime directory, HOME and XDG directories in a temporary directory,
-# settings in memory, and the desktop files of the test's three apps. It never touches a session that is running.
+# settings in memory, and the desktop files of the test's four apps. It never touches a session that is running.
 # GSETTINGS_SCHEMA_DIR, GI_TYPELIB_PATH and LD_LIBRARY_PATH are passed on (the shell's own schemas where they are not
 # installed in the usual place). GTK asks no portal (none answers on the test's bus, and GTK waits for one). On a
 # stock shell the test stands in for what the VibeOS shell adds to the keyboard (keyboard-overlay.js).
@@ -27,15 +27,17 @@ cp -a "$src" "$t/ext"
 cp "$here/keyboard-overlay.js" "$here/keyboard-overlay-client.js" "$here/keyboard-standin.js" "$t/"
 cp "$src/../vibeos-launcher/data/vibeos.Shell.gschema.xml" "$t/schemas/"
 glib-compile-schemas "$t/schemas"
-# the shell knows a window's app, and its X-Vibeos-Keyboard, from a desktop file; the plain app has none to say
-for app in Overlay:overlay Fit:fit; do
+# the shell knows a window's app, and its X-Vibeos-Keyboard, from a desktop file; the plain app has none to say, and
+# the claiming one says nothing in its own (it claims the keys at run time)
+for app in Overlay:overlay Fit:fit Claim:; do
 	cat > "$t/data/applications/test.vibeos.Keyboard${app%%:*}.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Keyboard ${app%%:*}
 Exec=gjs -m $t/keyboard-overlay-client.js test.vibeos.Keyboard${app%%:*}
-X-Vibeos-Keyboard=${app##*:}
 DESKTOP
+	[ -z "${app##*:}" ] || echo "X-Vibeos-Keyboard=${app##*:}" >> "$t/data/applications/test.vibeos.Keyboard${app%%:*}.desktop"
+
 done
 dbus-daemon --session --address="unix:path=$t/run/system_bus" --nofork --nopidfile >/dev/null 2>&1 &
 bus=$!

@@ -16,6 +16,10 @@
 //      The keys' slide in and out is announced (keyboard/motion.js, vibeos.Shell's KeyboardMotion): its curve, its
 //      length, from where to where against the window's bottom, and a start the keys follow on every frame.
 // The plain and the fitted app hear of no slide: the shell moves their window itself.
+// An app whose desktop file says nothing, and that claims the keys while it runs (vibeos.Shell's HandleKeyboard,
+// keyboard/claims.js) from a bus connection of its own:
+//   G  its window is an overlay one, as E has it, slides announced; with the keys up over it, the connection closes
+//      (the app gone from the bus, as in a crash): the claim ends and the window slides up for the field, as B has it.
 // An app whose desktop file says X-Vibeos-Keyboard=fit:
 //   F  the keyboard fits the window above the keys, as it did for every app once, and the window grows back.
 import Clutter from 'gi://Clutter';
@@ -143,6 +147,21 @@ export async function run() {
         .lookup_signal('KeyboardMotion');
     check('vibeos.Shell has the signal KeyboardMotion (iixus)',
         signal?.args.map(a => a.signature).join('') === 'iixus');
+    const method = iface && Gio.DBusNodeInfo.new_for_xml(iface).lookup_interface('vibeos.Shell')
+        .lookup_method('HandleKeyboard');
+    check('vibeos.Shell has the method HandleKeyboard (sb)',
+        method?.in_args.map(a => a.signature).join('') === 'sb' && method.out_args.length === 0);
+    // vibeos.Shell as far as HandleKeyboard: the service's claims (service.js), on this shell's bus
+    const {KeyboardClaims} = await import(`file://${DIR}/ext/keyboard/claims.js`);
+    const claims = new KeyboardClaims(appId => kb.keyboardClaimChanged(appId));
+    const shellObject = Gio.DBusExportedObject.wrapJSObject(iface, {
+        HandleKeyboardAsync([appId, on], invocation) {
+            claims.handle(appId, on, invocation);
+            invocation.return_value(null);
+        },
+    });
+    shellObject.export(Gio.DBus.session, '/vibeos/Shell');
+    const nameId = Gio.bus_own_name(Gio.BusType.SESSION, 'vibeos.Shell', Gio.BusNameOwnerFlags.NONE, null, null, null);
     const swap = new kb.KeyboardSwap();
     check('the extension\'s keyboard is in', swap.active && keyboard()?.constructor.name.includes('VibeosKeyboard'));
     const monitor = Main.layoutManager.primaryMonitor;
@@ -178,6 +197,15 @@ export async function run() {
         check(`${label}: the window is up, maximized, ${expect === 'fit' ? 'fit' : kb.keyboardOverlays(win) ? 'overlay' : 'plain'}`,
             win.maximized_vertically && tall() && kb.keyboardOverlays(win) === (expect === 'overlay') &&
             kb.keyboardFits(win) === (expect === 'fit'), `${win.get_frame_rect().width}x${win.get_frame_rect().height}`);
+        const overlay = expect === 'overlay' || expect === 'claim';
+        if (expect === 'claim') {
+            client.send('claim');
+            await until(() => client.lines.some(l => l.startsWith('claim')), 10000);
+            await until(() => kb.keyboardOverlays(win), 2000);
+            check(`${label} G: the app claimed the keys: its window is an overlay one`,
+                client.lines.includes('claimed') && kb.keyboardOverlays(win) && !kb.keyboardFits(win),
+                client.lines.filter(l => l.startsWith('claim')).join('; '));
+        }
         global.force_animations = true;
         const actor = win.get_compositor_private();
         const frame0 = win.get_frame_rect();
@@ -232,7 +260,7 @@ export async function run() {
             return {frames: slide.length, worst: Math.max(...off), late};
         };
         const finish = () => {
-            if (expect !== 'overlay')
+            if (!overlay)
                 check(`${label}: no slide announced, the shell moves the window itself`, motions.length === 0,
                     JSON.stringify(motions));
             motion.destroy();
@@ -305,7 +333,7 @@ export async function run() {
         await shot(`${label}-B-bottom-field`);
         const covered = Math.max(0, frame0.y + frame0.height - top());
         check(`${label} B: the bottom field is under the keys`, bounds.bottom.y > top(), `field ${bounds.bottom.y} keys ${top()}`);
-        if (expect === 'overlay') {
+        if (overlay) {
             check(`${label} E: the window does not move`, actor.translation_y === 0 && actor.y === frame0.y, state());
             check(`${label} E: the window keeps its size`, sameFrame() && resized === 0 && clientKeeps(), state());
             // the keys came up from the screen's bottom, ended where they cover `covered` of the window
@@ -331,6 +359,25 @@ export async function run() {
             check(`${label} E: the keys followed it on every frame`, f?.frames >= 3 && f.worst <= 1.5,
                 JSON.stringify(f));
             check(`${label} E: closed: still in place`, actor.translation_y === 0 && sameFrame() && clientKeeps(), state());
+            if (expect === 'claim') {
+                await open('bottom');
+                check(`${label} G: the keys up over the claimed window: it does not move`,
+                    Main.keyboard.visible && actor.translation_y === 0 && sameFrame(), state());
+                client.send('drop');
+                await until(() => !kb.keyboardOverlays(win), 5000);
+                check(`${label} G: its claimer left the bus: the claim ended`,
+                    client.lines.includes('dropped') && !kb.keyboardOverlays(win));
+                await until(() => actor.translation_y < 0, 5000);
+                await settled();
+                const slid = -Math.round(Math.min(covered, Math.max(0, cursorBottom() + dp(8) - top())));
+                check(`${label} G: and the window slid up for the field, as B has it, keeping its size`,
+                    Main.keyboard.visible && actor.translation_y < 0 && Math.abs(actor.translation_y - slid) <= 1 &&
+                    sameFrame() && resized === 0, `${state()} expected ${slid}`);
+                await close();
+                await until(() => actor.translation_y === 0, 5000);
+                check(`${label} G: the keyboard closed: the window is back`,
+                    actor.translation_y === 0 && actor.y === frame0.y && sameFrame(), state());
+            }
             finish();
             return;
         }
@@ -381,12 +428,16 @@ export async function run() {
     }
 
     const only = GLib.getenv('OSK_ONLY');
-    for (const [id, label, expect] of [['Plain', 'plain', 'slide'], ['Overlay', 'overlay', 'overlay'], ['Fit', 'fit', 'fit']]) {
+    for (const [id, label, expect] of [['Plain', 'plain', 'slide'], ['Overlay', 'overlay', 'overlay'], ['Fit', 'fit', 'fit'],
+        ['Claim', 'claim', 'claim']]) {
         if (!only || only === label)
             await scenario(`test.vibeos.Keyboard${id}`, label, expect);
     }
 
     swap.destroy();
+    claims.destroy();
+    Gio.bus_unown_name(nameId);
+    shellObject.unexport();
     say(failures ? `FAILED ${failures}` : 'ALL PASSED');
     if (failures)
         throw new Error(`${failures} checks failed`);

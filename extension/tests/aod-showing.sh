@@ -2,8 +2,8 @@
 # aod-showing.sh SOURCE_DIR: the AOD and its panel (aod.js) on fake /sys/bus/mipi-dsi trees: which panel gets the
 # panel's own clock and which the time drawn by the shell, and that time put into the panel's low power mode; and
 # vibeos.Shell AodShowing (service.js, from power.js's state) and AodInterval (vibeos.Shell aod-interval, Settings'
-# choice), which the sleep daemon reads before each sleep, and that a KeyboardMotion is sent on the bus, on a bus of
-# the test's own; and power.js's AOD on a charger only, for a panel without a low power mode. GNOME Shell's modules
+# choice), which the sleep daemon reads before each sleep, that a KeyboardMotion is sent on the bus, and that
+# HandleKeyboard's claim lasts until its caller gives it back or leaves the bus, on a bus of the test's own; and power.js's AOD on a charger only, for a panel without a low power mode. GNOME Shell's modules
 # are stand-ins, GLib, Gio and GObject are real; no device, no shell.
 set -eu
 src=$1
@@ -51,8 +51,11 @@ export class EventEmitter {
     }
 }
 EOF
-printf "export const dismissKeyboard = () => {};\nexport const keyboardOverlays = () => false;\n" \
+# (keyboardClaimChanged keeps what it was told, for the claims' test)
+printf "export const dismissKeyboard = () => {};\nexport const keyboardOverlays = () => false;\nexport const claimsChanged = [];\nexport const keyboardClaimChanged = id => claimsChanged.push(id);\n" \
 	> "$t/p/keyboard/keyboard.js"
+# an app's claim of the keys (keyboard/claims.js) is the real one: it needs nothing of the shell
+cp "$src/keyboard/claims.js" "$t/p/keyboard/"
 # the keyboard's slides (keyboard/motion.js, its own test keyboard-overlay.sh): the service's announce kept, for the
 # test to announce one on the bus
 printf "export class KeyboardMotion {\n    constructor(announce) {\n        KeyboardMotion.announce = announce;\n    }\n\n    destroy() {}\n}\n" \
