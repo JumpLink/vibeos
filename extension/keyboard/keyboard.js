@@ -269,8 +269,14 @@ function windowApp(window) {
     return window ? Shell.WindowTracker.get_default().get_window_app(window) : null;
 }
 
-function keyboardKey(app) {
-    const info = app?.get_app_info();
+// Read from the desktop file as it is now, not from the app's info: the shell keeps an app's info from when it first
+// met the app, and replaces it only when its name, icon, command line or another key of the shell's own changes
+// (shell-app-system.c, app_is_stale). An X-Vibeos-Keyboard added to a desktop file was not seen until the shell
+// restarted: Lotsman's window, given X-Vibeos-Keyboard=fit, was still slid, its header bar off the top of the screen
+// (owner, 12-08). A window-backed app has no desktop file; one whose file is gone keeps the info the shell has.
+export function keyboardKey(app) {
+    const id = app && !app.is_window_backed() ? app.get_id() : null;
+    const info = (id ? GioUnix.DesktopAppInfo.new(id) : null) ?? app?.get_app_info();
     return info instanceof GioUnix.DesktopAppInfo && info.has_key(OVERLAY_KEY) ? info.get_string(OVERLAY_KEY) : null;
 }
 
