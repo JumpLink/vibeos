@@ -1,0 +1,56 @@
+#!/bin/sh
+# nabu-sleep-screen before|after: the screen around a suspend (Xiaomi Pad 5), for the shell of seat0's session.
+# nabu-sleep-screen.service runs "before" ahead of each suspend and "after" once the tablet is back.
+#
+# before: the shell goes to sleep first, as the power key or the screen timeout would have it (org.gnome.ScreenSaver
+#   SetActive true: the VibeOS lock screen, the screen black), and the suspend waits until the screen saver is
+#   active (the fade and, on a tablet, the 1.5 s wake floor; at most 4 s). The power key that wakes the tablet reaches
+#   the shell once it thaws: a shell that went into the suspend awake (gnome-settings-daemon's automatic suspend with a
+#   longer screen timeout or none, any `systemctl suspend`) took that press for a press on a lit screen, and turned
+#   the screen off again 4 s after it came on (2026-12-08). Asleep, it takes the press for the wake it is.
+# after: gnome-settings-daemon turns the outputs on at every resume, as for a lid opened, and with the screen saver
+#   active blanks them again only 30 s later: an RTC alarm or any other wake lit the black panel for 30 s (2026-12-08).
+#   While the shell sleeps on (the screen saver still active: no power key, no double tap), the outputs go off again
+#   once that has happened (within 5 s).
+set -u
+s=$(loginctl show-seat seat0 -p ActiveSession --value 2> /dev/null)
+[ -n "$s" ] && [ "$(loginctl show-session "$s" -p Class --value 2> /dev/null)" = user ] || exit 0
+user=$(loginctl show-session "$s" -p Name --value 2> /dev/null)
+uid=$(loginctl show-session "$s" -p User --value 2> /dev/null)
+[ -n "$user" ] && [ -S "/run/user/$uid/bus" ] || exit 0
+call() {
+	timeout 3 runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" gdbus call --session "$@" 2> /dev/null
+}
+active() {
+	call -d org.gnome.ScreenSaver -o /org/gnome/ScreenSaver -m org.gnome.ScreenSaver.GetActive | grep -q true
+}
+lit() {
+	for d in /sys/class/drm/card*-DSI-*/dpms; do [ "$(cat "$d" 2> /dev/null)" = On ] && return 0; done
+	return 1
+}
+case ${1:-} in
+before)
+	active && exit 0
+	call -d org.gnome.ScreenSaver -o /org/gnome/ScreenSaver -m org.gnome.ScreenSaver.SetActive true > /dev/null ||
+		{ echo "the shell did not take the screen saver: the suspend goes on" >&2; exit 0; }
+	i=0
+	while ! active && [ $i -lt 20 ]; do sleep 0.2; i=$((i + 1)); done
+	echo "the shell asleep before the suspend ($((i * 2))00 ms)"
+	;;
+after)
+	active || exit 0
+	i=0
+	while ! lit && [ $i -lt 25 ]; do sleep 0.2; i=$((i + 1)); done
+	lit || exit 0
+	# asleep still: no power key or double tap woke the shell meanwhile
+	active || exit 0
+	call -d org.gnome.Mutter.DisplayConfig -o /org/gnome/Mutter/DisplayConfig \
+		-m org.freedesktop.DBus.Properties.Set org.gnome.Mutter.DisplayConfig PowerSaveMode '<3>' > /dev/null &&
+		echo "the outputs off again ($((i * 2))00 ms after the resume they came on; the shell sleeps on)"
+	;;
+*)
+	echo "usage: nabu-sleep-screen before|after" >&2
+	exit 2
+	;;
+esac
+exit 0

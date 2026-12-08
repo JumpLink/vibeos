@@ -1,0 +1,16 @@
+# The SLPI's sensors around a suspend (nabu-sensors-resume): its FastRPC servers back after every one, and
+# iio-sensor-proxy restarted when the SLPI restarted. Started by each suspend, stopped when the tablet is back.
+[Unit]
+Description=Xiaomi Pad 5: the SLPI's sensors back after a suspend
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/vibeos-device/nabu-sensors-resume before
+ExecStop=/usr/libexec/vibeos-device/nabu-sensors-resume after
+TimeoutStopSec=90
+
+[Install]
+WantedBy=sleep.target

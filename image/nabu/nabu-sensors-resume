@@ -1,0 +1,64 @@
+#!/bin/sh
+# nabu-sensors-resume before|after: the SLPI's sensors around a suspend (Xiaomi Pad 5). nabu-sensors-resume.service
+# runs "before" ahead of each suspend and "after" once the tablet is back.
+# - The SLPI's FastRPC servers (hexagonrpcd-sdsp and -sdsp-sensorspd) stop before every suspend (Conflicts=
+#   suspend.target), and nothing else starts them again: their device comes back by itself only when the SLPI
+#   restarts. So "after" starts them, every time, once the SLPI has run with its FastRPC device for 2 s in a row.
+# - The SLPI can take a fatal error at a resume and restart some 0.2 s later (7.3.8-nabu, 2026-12-08: at each of two
+#   wakes from a suspend that froze hexagonrpcd instead of stopping it), and the sensor core's clients go with it:
+#   iio-sensor-proxy then has no accelerometer, or crashes, and the screen stops turning until it restarts. So then,
+#   and only then, iio-sensor-proxy restarts, after the FastRPC servers (its nabu drop-in has the start wait for the
+#   accelerometer, up to 30 s). A restart the SLPI did not need costs the reading the screen is turned by: a fresh
+#   iio-sensor-proxy on a tablet lying flat says "undefined", and the shell turns the screen upright (2026-12-08).
+#   The SLPI restarted if its FastRPC device is a new one ("before" notes the old one's inode and change time).
+set -u
+NOTE=/run/nabu-sensors-resume.before
+dev() { stat -L -c '%i %Z' /dev/fastrpc-sdsp 2> /dev/null; }
+acc() {
+	busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2> /dev/null
+}
+case ${1:-} in
+before)
+	dev > "$NOTE" || : > "$NOTE"
+	exit 0
+	;;
+after) ;;
+*)
+	echo "usage: nabu-sensors-resume before|after" >&2
+	exit 2
+	;;
+esac
+slpi=
+for r in /sys/class/remoteproc/remoteproc*; do
+	[ "$(cat "$r/name" 2> /dev/null)" = slpi ] && slpi=$r
+done
+[ -n "$slpi" ] || { echo "no SLPI: nothing to do"; exit 0; }
+# 0.2 s steps: 2 s steady (10), within 30 s (150)
+steady=0; i=0
+while [ $steady -lt 10 ] && [ $i -lt 150 ]; do
+	if [ "$(cat "$slpi/state")" = running ] && [ -e /dev/fastrpc-sdsp ]; then steady=$((steady + 1)); else steady=0; fi
+	sleep 0.2
+	i=$((i + 1))
+done
+if [ $steady -lt 10 ]; then
+	echo "the SLPI is not back after 30 s ($(cat "$slpi/state")): the sensors left as they are" >&2
+	exit 1
+fi
+systemctl start hexagonrpcd-sdsp.service hexagonrpcd-sdsp-sensorspd.service ||
+	echo "the SLPI's FastRPC servers did not start" >&2
+was=$(cat "$NOTE" 2> /dev/null)
+now=$(dev)
+why=
+if [ -z "$was" ] || [ "$was" != "$now" ]; then
+	why="the SLPI restarted"
+elif ! acc | grep -q true; then
+	why="iio-sensor-proxy had no accelerometer"
+fi
+if [ -n "$why" ]; then
+	systemctl restart iio-sensor-proxy.service
+	echo "SLPI steady after $((i / 5)) s, FastRPC servers $(systemctl is-active hexagonrpcd-sdsp.service)," \
+		"$(systemctl is-active hexagonrpcd-sdsp-sensorspd.service); $why: iio-sensor-proxy restarted, accelerometer: $(acc | cut -d' ' -f2)"
+else
+	echo "SLPI steady after $((i / 5)) s, FastRPC servers $(systemctl is-active hexagonrpcd-sdsp.service)," \
+		"$(systemctl is-active hexagonrpcd-sdsp-sensorspd.service); the SLPI ran through: iio-sensor-proxy kept"
+fi

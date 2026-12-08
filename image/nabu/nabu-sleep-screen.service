@@ -1,0 +1,16 @@
+# The screen around a suspend (nabu-sleep-screen): the shell asleep before it, and the outputs kept off after it
+# while the shell sleeps on. Started by each suspend, stopped when the tablet is back.
+[Unit]
+Description=Xiaomi Pad 5: the screen asleep before a suspend, and off after it
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/vibeos-device/nabu-sleep-screen before
+ExecStop=/usr/libexec/vibeos-device/nabu-sleep-screen after
+TimeoutSec=15
+
+[Install]
+WantedBy=sleep.target

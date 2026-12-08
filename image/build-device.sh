@@ -1119,6 +1119,18 @@ nabu)
 	install -D -m 644 "$T/nabu/qbootctl-wait-for-shell.conf" "$P/etc/systemd/system/qbootctl.service.d/vibeos-wait-for-shell.conf"
 	install -D -m 755 "$T/nabu/wait-for-shell" "$P/usr/libexec/vibeos-device/wait-for-shell"
 	POSTINST_EXTRA="$POSTINST_EXTRA qbootctl.service"
+	# Around a suspend (2026-12-08). The power key that wakes the tablet reaches the shell once it thaws, so the shell
+	# goes to sleep ahead of every suspend, and the outputs gnome-settings-daemon turns on at each resume go off again
+	# while it sleeps on (nabu/nabu-sleep-screen). The SLPI's FastRPC servers, which stop for every suspend, start again
+	# after it, and iio-sensor-proxy restarts when the SLPI did (nabu/nabu-sensors-resume). The sleep settings are this
+	# repository's (nabu/50-nabu-sleep.conf), in place of the stage's: s2idle, as the SoC's deep sleep comes straight back
+	for f in nabu-sleep-screen nabu-sensors-resume; do
+		install -D -m 755 "$T/nabu/$f" "$P/usr/libexec/vibeos-device/$f"
+		install -D -m 644 "$T/nabu/$f.service" "$P/usr/lib/systemd/system/$f.service"
+	done
+	POSTINST_EXTRA="$POSTINST_EXTRA nabu-sleep-screen.service nabu-sensors-resume.service"
+	[ -f "$P/etc/systemd/sleep.conf.d/50-nabu-sleep.conf" ] || { echo "$ST/root: no etc/systemd/sleep.conf.d/50-nabu-sleep.conf" >&2; exit 1; }
+	install -m 644 "$T/nabu/50-nabu-sleep.conf" "$P/etc/systemd/sleep.conf.d/50-nabu-sleep.conf"
 	identity nabu "Xiaomi Pad 5" Xiaomi "Xiaomi Pad 5"
 	video h264		# iris; HEVC stopped the firmware (sys error, 7.3.6-nabu, 2026-11-25), VP9 decodes in software (60-nabu-gst-iris.conf ranks the V4L2 VP9 and HEVC decoders down)
 	DEPS="hexagonrpcd, rmtfs, qrtr-tools, tqftpserv, qbootctl"
@@ -1131,7 +1143,7 @@ nabu)
 	[ "$(sha256sum < "$BI" | cut -c1-16)" = e6440222516aaf58 ] || { echo "$BI: not the boot_b image 7.3.8-1" >&2; exit 1; }
 	install -m 644 "$BI" "$W/boot/boot_b.img"	# readable: the input is root's 0600 (test/device-audit.sh)
 	log "boot_b $(sha256sum < "$W/boot/boot_b.img" | cut -c1-16)"
-	DESC="Xiaomi Pad 5 (nabu): kernel 7.3.8-nabu modules (the kernel and initramfs are in boot_b), the tablet's firmware, hexagonrpcd and the SLPI's sensors, UCM, speaker protection, video, clock and boot settings, the restart into LineageOS (slot a)"
+	DESC="Xiaomi Pad 5 (nabu): kernel 7.3.8-nabu modules (the kernel and initramfs are in boot_b), the tablet's firmware, hexagonrpcd and the SLPI's sensors, the screen and the sensors around a suspend, UCM, speaker protection, video, clock, sleep and boot settings, the restart into LineageOS (slot a)"
 	;;
 *) echo "unknown device $DEV" >&2; exit 1 ;;
 esac
