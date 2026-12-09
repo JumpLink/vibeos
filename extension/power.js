@@ -157,7 +157,8 @@ function vibeosSettings() {
 }
 
 export class Power extends Signals.EventEmitter {
-    // @keyguard: lock() as the screen goes off, .showing, .bouncerShowing; @state: the SystemState; @menu: the power
+    // @keyguard: a ScreenLock (screenlock.js): lock() as the screen goes off, .showing; GNOME Shell's own shield and
+    // org.gnome.ScreenSaver are held only when it has ownsShellLock. @state: the SystemState; @menu: the power
     // menu a long press opens, or power and volume up together (@chord)
     constructor(keyguard, state, menu, chord) {
         super();
@@ -791,7 +792,8 @@ export class Power extends Signals.EventEmitter {
     // org.gnome.ScreenSaver and GNOME's other ways into a lock screen, this Power's from now (holdShellLock: once, and
     // kept after destroy)
     _exportScreenSaver() {
-        holdShellLock();
+        if (this._keyguard.ownsShellLock)
+            holdShellLock();
         held.power = this;
         this._active = false;
     }

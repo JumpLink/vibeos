@@ -11,6 +11,8 @@
 //   gap       the extension disabled (Power destroyed): org.gnome.ScreenSaver still ours, not the shell's, and a Lock
 //             builds no UnlockDialog
 //   again     enabled again (a new Power): the next Lock is its keyguard's
+//   other     a ScreenLock without ownsShellLock (screenlock.js), run first: the shield keeps its own lock(), a sleep
+//             still locks through the interface, and org.gnome.ScreenSaver stays the shell's
 // On power.js before 11-30 "Lock", "gap" and "again" fail: the shield built its UnlockDialog over the keyguard (the S20's
 // lock screen that took no touch) and destroy gave org.gnome.ScreenSaver back to the shell.
 import Gio from 'gi://Gio';
@@ -119,6 +121,7 @@ Main.setScreenShield(shield);
 function keyguard() {
     return {
         showing: false,
+        ownsShellLock: true,
         locks: 0,
         lock() {
             this.locks++;
@@ -169,6 +172,19 @@ const noStock = {dialogs: 0, shieldGrab: false, modes: 'vibeos'};
 
 Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.gnome.ScreenSaver', Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
     null, null);
+
+// a lock that does not own GNOME's, first: the held shield and name are for the life of the shell, so after a Power that
+// holds them there is no shell's own left to look at
+const shieldOwn = [shield.lock, shield.activate, shield.showDialog, shield._onStatusChanged];
+const foreign = keyguard();
+foreign.ownsShellLock = false;
+const holdsNothing = power(foreign);
+check('other: org.gnome.ScreenSaver stays the shell\'s', await answering(), 'the shell');
+check('other: the shield keeps its own lock(), activate(), showDialog() and idle path',
+    [shield.lock, shield.activate, shield.showDialog, shield._onStatusChanged].map((f, k) => f === shieldOwn[k]),
+    [true, true, true, true]);
+holdsNothing._lockNow();
+check('other: a sleep still locks through the lock', [foreign.locks, foreign.showing], [1, true]);
 
 let guard = keyguard();
 let p = power(guard);
