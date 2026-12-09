@@ -949,6 +949,19 @@ def build_payload(nura, args, P, kver, moddir, system_files, soc, skip=frozenset
             os.chmod(os.path.join(P, dst), mode)
             pl.carried.append((dst, 'bootmac (replaced by vibeos-%s)' % sub))
         enable.append('vibeos-bt-addr.service')
+    # the 6T's display rotation: iio-sensor-proxy 3.9 declares only the SSC light and compass sensors for the
+    # fastrpc-adsp device, and its unit gives up on the SSC registry (exit 0, and nothing restarts it) before
+    # hexagonrpcd — which starts ~108 s into boot and serves that registry ~15 s after its own start — has it. The
+    # rule adds ssc-accel to the sensor list; the drop-in starts the proxy 20 s behind hexagonrpcd and restarts it if
+    # it still gave up (reboot 2026-12-06: accelerometer found, rotation works)
+    if nura.dev == 'oneplus-fajita':
+        for name, dst, mode in (('82-fajita-ssc-accel.rules', 'etc/udev/rules.d/82-fajita-ssc-accel.rules', 0o644),
+                                ('50-fajita-wait-dsp.conf',
+                                 'etc/systemd/system/iio-sensor-proxy.service.d/50-fajita-wait-dsp.conf', 0o644)):
+            os.makedirs(os.path.dirname(os.path.join(P, dst)), exist_ok=True)
+            shutil.copyfile(os.path.join(HERE, 'data', 'rotation', name), os.path.join(P, dst))
+            os.chmod(os.path.join(P, dst), mode)
+            pl.carried.append((dst, 'vibeos (OnePlus 6T display rotation)'))
     # q6voiced is not in Debian: without what it does, a call connects and stays silent both ways
     if 'q6voiced' in nura.pkgs:
         need = [d for d in ('python3-gi', 'libasound2t64') if system is None or d not in system.ver]
