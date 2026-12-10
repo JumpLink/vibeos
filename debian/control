@@ -74,42 +74,39 @@ Rules-Requires-Root: no
 Homepage: https://github.com/pulpoff/vibeos
 
 Package: vibeos
-# 1:0.1.8+N publishes only what it changes and the packages that pin those with "=" (+1: the extension, vibeos and
-# vibeos-session; +2: those and vibeos-settings and vibeos-launcher): what they need that is not rebuilt stays 0.1.8's,
-# so it is named at 1:0.1.8
 Architecture: all
 Section: metapackages
 Depends: gnome-shell-extension-vibeos (= ${source:Version}),
-         vibeos-launcher (>= 1:0.1.8),
-         vibeos-daemons (>= 1:0.1.8),
+         vibeos-launcher (>= ${source:Version}),
+         vibeos-daemons (>= ${source:Version}),
          vibeos-archive-keyring,
-         vibeos-sounds (>= 1:0.1.8),
+         vibeos-sounds (>= ${source:Version}),
          ${misc:Depends},
 Recommends: vibeos-session (= ${source:Version}),
-            sim-apn (= 1:0.1.8),
-            vibeos-unifiedpush (>= 1:0.1.8),
-            vibeos-dialer (>= 1:0.1.8),
-            vibeos-messaging (>= 1:0.1.8),
-            vibeos-clock (>= 1:0.1.8),
-            vibeos-calendar (>= 1:0.1.8),
-            vibeos-calculator (>= 1:0.1.8),
-            vibeos-compass (>= 1:0.1.8),
-            vibeos-contacts (>= 1:0.1.8),
-            vibeos-browser (>= 1:0.1.8),
-            vibeos-settings (>= 1:0.1.8),
-            vibeos-weather (>= 1:0.1.8),
-            vibeos-camera (>= 1:0.1.8),
-            vibeos-files (>= 1:0.1.8),
-            vibeos-dictate (>= 1:0.1.8),
-            vibeos-vibe (>= 1:0.1.8),
-            vibeos-installer (>= 1:0.1.8),
-            vibeos-software (>= 1:0.1.8),
-            vibeos-video (>= 1:0.1.8),
-            vibeos-terminal (>= 1:0.1.8),
-            vibeos-iconpack-vibeos (>= 1:0.1.8),
-            vibeos-iconpack-gnome-free (>= 1:0.1.8),
-            vibeos-parallax-solar-system (>= 1:0.1.8),
-            fonts-vibeos-sansflex (>= 1:0.1.8),
+            sim-apn (= ${source:Version}),
+            vibeos-unifiedpush (>= ${source:Version}),
+            vibeos-dialer (>= ${source:Version}),
+            vibeos-messaging (>= ${source:Version}),
+            vibeos-clock (>= ${source:Version}),
+            vibeos-calendar (>= ${source:Version}),
+            vibeos-calculator (>= ${source:Version}),
+            vibeos-compass (>= ${source:Version}),
+            vibeos-contacts (>= ${source:Version}),
+            vibeos-browser (>= ${source:Version}),
+            vibeos-settings (>= ${source:Version}),
+            vibeos-weather (>= ${source:Version}),
+            vibeos-camera (>= ${source:Version}),
+            vibeos-files (>= ${source:Version}),
+            vibeos-dictate (>= ${source:Version}),
+            vibeos-vibe (>= ${source:Version}),
+            vibeos-installer (>= ${source:Version}),
+            vibeos-software (>= ${source:Version}),
+            vibeos-video (>= ${source:Version}),
+            vibeos-terminal (>= ${source:Version}),
+            vibeos-iconpack-vibeos (>= ${source:Version}),
+            vibeos-iconpack-gnome-free (>= ${source:Version}),
+            vibeos-parallax-solar-system (>= ${source:Version}),
+            fonts-vibeos-sansflex (>= ${source:Version}),
             fonts-adwaita-sans,
             fonts-dejavu-core,
             fonts-urw-base35,
@@ -131,14 +128,11 @@ Description: GNOME-based system for touch devices (metapackage)
  helpers, and recommends the session and the apps.
 
 Package: gnome-shell-extension-vibeos
-# 1:0.1.8+N publishes only what it changes and the packages that pin those with "=" (+1: the extension, vibeos and
-# vibeos-session; +2: those and vibeos-settings and vibeos-launcher): what they need that is not rebuilt stays 0.1.8's,
-# so it is named at 1:0.1.8
 Architecture: all
 Depends: gnome-shell (>= 51~),
          gnome-shell (<< 52~),
-         vibeos-launcher (>= 1:0.1.8),
-         vibeos-daemons (>= 1:0.1.8),
+         vibeos-launcher (>= ${source:Version}),
+         vibeos-daemons (>= ${source:Version}),
          python3,
          gir1.2-gnomebluetooth-3.0,
          gir1.2-gnomedesktop-4.0,
@@ -519,7 +513,6 @@ Description: web browser for VibeOS
  WebKitGTK 6.
 
 Package: vibeos-settings
-# 1:0.1.8+2 publishes vibeos-settings without vibeos-daemons, which stays 0.1.8's: named at 1:0.1.8
 Architecture: any
 Conflicts: gnome-control-center
 # sshd_config.d/50-vibeos.conf: PerSourcePenalties came with OpenSSH 9.8, and an older sshd would refuse to start
@@ -529,7 +522,7 @@ Provides: gnome-control-center (= 1:99),
 Depends: python3,
          python3-gi,
          gir1.2-glib-2.0,
-         vibeos-daemons (>= 1:0.1.8),
+         vibeos-daemons (>= ${binary:Version}),
          ${shlibs:Depends},
          ${misc:Depends},
 Recommends: accountsservice,
@@ -698,9 +691,7 @@ Description: app installer for VibeOS
 
 Package: vibeos-software
 Architecture: any
-# 1:0.1.8+4 publishes Software but not App Installer, which stays 0.1.8's: named at 1:0.1.8, as vibeos names what
-# is not rebuilt
-Depends: vibeos-installer (>= 1:0.1.8),
+Depends: vibeos-installer (>= ${source:Version}),
          vibeos-archive-keyring,
          webp-pixbuf-loader,
          ${shlibs:Depends},
@@ -899,12 +890,11 @@ Description: project templates and documents for apps made on VibeOS
 
 Package: vibeos-sdk
 Architecture: any
-# 1:0.1.8+N publishes only what it changes: libvibeos-dev is 0.1.8's
 Depends: vibeos-devd (>= ${binary:Version}),
          vibeos-sdk-templates (>= ${source:Version}),
          gcc | c-compiler,
          pkgconf,
-         libvibeos-dev (>= 1:0.1.8),
+         libvibeos-dev (>= ${source:Version}),
          ${shlibs:Depends},
          ${misc:Depends},
 Description: tools to make VibeOS apps on the phone
