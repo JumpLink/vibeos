@@ -64,6 +64,9 @@ char         *dictate_brain_step        (DictateBrain *self, const char *text, c
                                          DictateBrainPiece piece, gpointer data, GPtrArray **calls,
                                          GCancellable *cancellable, GError **error);
 void          dictate_brain_add_result  (DictateBrain *self, const char *call_id, const char *result);
+/* as dictate_remote_add_picture () and _takes_pictures (); the model on the phone takes none */
+void          dictate_brain_add_picture (DictateBrain *self, const char *call_id, const char *picture);
+gboolean      dictate_brain_takes_pictures (DictateBrain *self);
 /* for the log: the last reply's tokens read (the prompt's new part), written, and the times (ms) to read them and to
  * the first written token */
 void          dictate_brain_last_timing (DictateBrain *self, int *read, int *written, double *read_ms,

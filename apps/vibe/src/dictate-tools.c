@@ -294,6 +294,7 @@ struct _ToolRun {
   JsonObject *args;
   DictateToolContext ctx;
   char *result;
+  char *picture;                /* for DictateToolContext.picture */
   GCancellable *cancellable;
   /* for the action log */
   gboolean proposed;
@@ -312,6 +313,7 @@ run_unref (ToolRun *run)
   g_cond_clear (&run->cond);
   json_object_unref (run->args);
   g_free (run->result);
+  g_free (run->picture);
   g_object_unref (run->cancellable);
   g_clear_pointer (&run->undo, json_node_unref);
   g_ptr_array_unref (run->sent);
@@ -322,6 +324,19 @@ gboolean
 tool_run_area_on (ToolRun *run, const char *area)
 {
   return area_on (run->ctx.areas, area);
+}
+
+gboolean
+tool_run_wants_picture (ToolRun *run)
+{
+  return run && run->ctx.picture;
+}
+
+void
+tool_run_set_picture (ToolRun *run, char *picture)
+{
+  g_free (run->picture);
+  run->picture = picture;
 }
 
 gboolean
@@ -640,7 +655,11 @@ dictate_tools_run (const char *name, const char *arguments, const DictateToolCon
     if (!g_cond_wait_until (&run->cond, &run->lock, deadline))
       break;
   if (run->finished)
-    result = g_steal_pointer (&run->result);
+    {
+      result = g_steal_pointer (&run->result);
+      if (ctx->picture)
+        *ctx->picture = g_steal_pointer (&run->picture);
+    }
   else
     {
       /* left to finish on its own: what it finds, and what it would propose, is dropped */

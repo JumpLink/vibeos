@@ -2,6 +2,8 @@
  * with the screen that came of it, so the model sees where it is without asking. */
 #include "dictate-android.h"
 
+#include <gdk-pixbuf/gdk-pixbuf.h>
+
 #include <gio/gdesktopappinfo.h>
 #include <gio/gunixsocketaddress.h>
 #include <glib/gi18n.h>
@@ -9,10 +11,14 @@
 
 #define HELPER_SOCKET "/run/vibeos-android-apps/helper.sock"
 #define HELPER_TIMEOUT_S 40
-#define ANSWER_MAX    (4 * 1024 * 1024)
+#define ANSWER_MAX (12 * 1024 * 1024)   /* a screenshot as a PNG, in base64 */
+#define PICTURE_WIDTH 540
+#define PICTURE_MAX (90 * 1024)  /* the JPEG: the VibeOS server takes 256 kB a question, the talk included */
 #define OPEN_WAIT_S   40        /* Android starting, and the app in it */
 #define SETTLE_MS     900       /* after a touch, for the app to draw what comes of it */
 #define TEXT_MAX      1000      /* characters typed at once */
+#define KEYS_MAX 24              /* keys tapped in one go */
+#define SAME_TAPS_MAX 4          /* a number may well have a digit four times over */
 #define TYPED_KEPT    3         /* what was typed, shown on the card: the last ones */
 
 /* the screen the model last read, which its numbers are about, and what was typed since the app was opened */
@@ -65,13 +71,16 @@ ask (const char *request, GCancellable *cancellable, GError **error)
       return NULL;
     }
   in = g_io_stream_get_input_stream (G_IO_STREAM (connection));
-  while (!strchr (answer->str, '\n') && answer->len < ANSWER_MAX)
+  while (answer->len < ANSWER_MAX)
     {
       gssize n = g_input_stream_read (in, buffer, sizeof buffer, cancellable, NULL);
 
       if (n <= 0)
         break;
       g_string_append_len (answer, buffer, n);
+      /* one line: a picture's is long, so only what just came is looked through */
+      if (memchr (buffer, '\n', n))
+        break;
     }
   g_strchomp (answer->str);
   if (!strcmp (answer->str, "ok") || g_str_has_prefix (answer->str, "ok "))
@@ -148,37 +157,44 @@ app_name (const char *package)
   return g_strdup (info ? g_app_info_get_display_name (G_APP_INFO (info)) : package);
 }
 
-/* the Android app called `name`: exactly, else with a name containing it; `names` gets every one's */
+/* the Android app called `name`: exactly, else with a name containing it; `names` gets every one's. Hidden entries
+ * count too: Waydroid keeps all of Android's own apps (Calculator, Browser, Clock) off the home screen with
+ * NoDisplay. Of two that match as well, the one on the home screen */
 static GAppInfo *
 find_android_app (const char *name, GString *names)
 {
   GList *all = g_app_info_get_all ();
   g_autofree char *want = name ? g_utf8_casefold (name, -1) : NULL;
-  GAppInfo *exact = NULL, *contains = NULL;
+  GAppInfo *found = NULL;
+  int best = 0;
 
   for (GList *l = all; l; l = l->next)
     {
       GAppInfo *info = l->data;
       g_autofree char *package = package_of (info);
       g_autofree char *display = NULL;
+      int score;
 
-      if (!package || !g_app_info_should_show (info))
+      /* a keyboard is not an app one opens */
+      if (!package || strstr (package, ".inputmethod."))
         continue;
       g_string_append_printf (names, "%s%s", names->len ? ", " : "", g_app_info_get_display_name (info));
-      if (!want)
+      if (!want || !*want)
         continue;
       display = g_utf8_casefold (g_app_info_get_display_name (info), -1);
-      if (!exact && !strcmp (display, want))
-        exact = info;
-      else if (!contains && strstr (display, want))
-        contains = info;
+      score = !strcmp (display, want) ? 4 : strstr (display, want) ? 2 : 0;
+      if (score && g_app_info_should_show (info))
+        score++;
+      if (score > best)
+        {
+          best = score;
+          found = info;
+        }
     }
-  if (!exact)
-    exact = contains;
-  if (exact)
-    g_object_ref (exact);
+  if (found)
+    g_object_ref (found);
   g_list_free_full (all, g_object_unref);
-  return exact;
+  return found;
 }
 
 /* ---------------- the results ---------------- */
@@ -209,6 +225,49 @@ result (DictateAndroidScreen *screen, const char *note)
   return json_builder_get_root (b);
 }
 
+/* the screen as a picture, for a model that looks: Android's own screenshot, made small enough for a question (a
+ * server takes only so much). NULL when there is none, the screen's words then being all, as without this */
+static char *
+take_picture (GCancellable *cancellable)
+{
+  g_autofree char *encoded = ask ("ui-shot", cancellable, NULL);
+  g_autofree guchar *bytes = NULL;
+  g_autoptr (GInputStream) in = NULL;
+  g_autoptr (GdkPixbuf) full = NULL, small = NULL;
+  gsize n = 0;
+  int width, height;
+
+  if (!encoded || !*encoded)
+    return NULL;
+  bytes = g_base64_decode (encoded, &n);
+  in = g_memory_input_stream_new_from_data (bytes, n, NULL);
+  full = gdk_pixbuf_new_from_stream (in, cancellable, NULL);
+  if (!full)
+    return NULL;
+  width = MIN (gdk_pixbuf_get_width (full), PICTURE_WIDTH);
+  height = MAX (1, (int) ((gint64) gdk_pixbuf_get_height (full) * width / gdk_pixbuf_get_width (full)));
+  /* without the alpha channel Android's PNG has: the JPEG is written grey from a picture with one (gdk-pixbuf 2.44) */
+  small = gdk_pixbuf_new (GDK_COLORSPACE_RGB, FALSE, 8, width, height);
+  if (small)
+    {
+      gdk_pixbuf_fill (small, 0x000000ff);
+      gdk_pixbuf_composite (full, small, 0, 0, width, height, 0, 0, (double) width / gdk_pixbuf_get_width (full),
+                            (double) height / gdk_pixbuf_get_height (full), GDK_INTERP_BILINEAR, 255);
+    }
+  for (int quality = 70; small && quality >= 30; quality -= 20)
+    {
+      g_autofree char *jpeg = NULL;
+      g_autofree char *q = g_strdup_printf ("%d", quality);
+      gsize length = 0;
+
+      if (!gdk_pixbuf_save_to_buffer (small, &jpeg, &length, "jpeg", NULL, "quality", q, NULL))
+        break;
+      if (length <= PICTURE_MAX)
+        return g_base64_encode ((const guchar *) jpeg, length);
+    }
+  return NULL;
+}
+
 static JsonNode *
 screen_after (ToolRun *run, const char *note)
 {
@@ -228,19 +287,50 @@ screen_after (ToolRun *run, const char *note)
       json_builder_end_object (b);
       return json_builder_get_root (b);
     }
+  if (tool_run_wants_picture (run) && !tool_run_dry (run))
+    tool_run_set_picture (run, take_picture (tool_run_cancellable (run)));
   return result (screen, note);
 }
 
 /* the element numbered "element" in the last screen read, copied; `package` its app's */
+/* the number of the element saying `words`: a button or a switch before anything else; 0 when none does */
+static gint64
+numbered (const DictateAndroidScreen *screen, const char *words)
+{
+  g_autofree char *want = g_utf8_casefold (words, -1);
+  gint64 other = 0;
+
+  for (guint i = 0; i < screen->elements->len; i++)
+    {
+      const DictateAndroidElement *e = g_ptr_array_index (screen->elements, i);
+      g_autofree char *label = g_utf8_casefold (e->label, -1);
+
+      if (strcmp (label, want))
+        continue;
+      if (e->kind == DICTATE_ANDROID_BUTTON || e->kind == DICTATE_ANDROID_SWITCH)
+        return i + 1;
+      if (!other)
+        other = i + 1;
+    }
+  return other;
+}
+
 static gboolean
 wanted (JsonObject *args, DictateAndroidElement *out, char **package, GError **error)
 {
+  /* by its words, which a small model gets right far oftener than a number */
+  const char *words = tool_arg_string (args, "button");
   gint64 n = tool_arg_int (args, "element", 0);
   gboolean found = FALSE;
 
   g_mutex_lock (&lock);
+  if (last && words && *words)
+    n = numbered (last, words);
   if (!last)
     tool_error (error, "No screen has been read yet: use android_open or android_screen first.");
+  else if (words && *words && !n)
+    tool_error (error, "Nothing on the screen says \"%s\". Use the words as the screen has them, or the number.",
+                words);
   else if (n < 1 || n > last->elements->len)
     tool_error (error, "There is no element %" G_GINT64_FORMAT " on the screen.", n);
   else
@@ -296,10 +386,13 @@ screen_after_tap (ToolRun *run)
     if (((const DictateAndroidElement *) g_ptr_array_index (last->elements, i))->kind == DICTATE_ANDROID_FIELD)
       g_string_append_printf (fields, "%s%u", fields->len ? ", " : "", i + 1);
   g_mutex_unlock (&lock);
-  note = g_strdup_printf ("That tap changed nothing: do not tap it again. %s%s%s",
-                          fields->len ? "To enter text, use android_type with the number of a text field (here: " : "",
-                          fields->len ? fields->str : "Choose another button, scroll, or go back.",
-                          fields->len ? ")." : "");
+  /* not "it failed": what a calculator is given, for one, is nowhere in what can be read, and a model told that its
+   * tap did nothing taps other things instead */
+  note = g_strdup_printf ("Tapped once. Nothing readable changed, which does not mean it failed: not all of a screen "
+                          "can be read. If it was one step of several (a key of a number, say), go on with the next "
+                          "one; do not tap this again just to check.%s%s%s",
+                          fields->len ? " To enter text, use android_type with the number of a text field (here: " : "",
+                          fields->str, fields->len ? ")." : "");
   json_object_set_string_member (object, "note", note);
   return node;
 }
@@ -446,6 +539,7 @@ tool_android_open (JsonObject *args, ToolRun *run, GError **error)
   g_autoptr (GAppInfo) app = find_android_app (name, names);
   g_autoptr (DictateAndroidScreen) screen = NULL;
   g_autofree char *package = NULL;
+  gboolean asked = FALSE;
   gint64 until;
 
   if (link && !link_allowed (link))
@@ -478,6 +572,16 @@ tool_android_open (JsonObject *args, ToolRun *run, GError **error)
       screen = read_screen (cancellable, &why);
       if (screen && !strcmp (screen->package, package))
         break;
+      /* the phone may only have brought forward a window that Android no longer has the app in: Android is asked
+       * itself, once, and not waited for */
+      if (screen && !asked && !tool_run_dry (run))
+        {
+          const char *argv[] = { "waydroid", "app", "launch", package, NULL };
+
+          asked = g_spawn_async (NULL, (char **) argv, NULL,
+                                 G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL, NULL,
+                                 NULL, NULL, NULL);
+        }
     }
   if (link && screen && !tool_run_dry (run))
     {
@@ -509,16 +613,99 @@ tool_android_screen (JsonObject *args, ToolRun *run, GError **error)
   return screen ? result (screen, NULL) : NULL;
 }
 
+/* "128×47=" on a keypad: each character a button of its own, as its place on the screen. FALSE when it is not that */
+static gboolean
+keys_of (const char *words, GArray *places, GString *said)
+{
+  gboolean ok = TRUE;
+
+  g_mutex_lock (&lock);
+  for (const char *p = words; ok && last && *p; p = g_utf8_next_char (p))
+    {
+      gunichar c = g_utf8_get_char (p);
+      char key[7] = { 0 };
+      gint64 n;
+
+      if (g_unichar_isspace (c))
+        continue;
+      g_unichar_to_utf8 (c, key);
+      n = numbered (last, key);
+      /* as a keyboard writes them, and as a calculator's keys do */
+      if (!n && (c == '*' || c == 'x' || c == '/' || c == '-'))
+        n = numbered (last, c == '/' ? "÷" : c == '-' ? "−" : "×");
+      if (n)
+        {
+          const DictateAndroidElement *e = g_ptr_array_index (last->elements, n - 1);
+          int place[2] = { e->x, e->y };
+
+          ok = e->kind == DICTATE_ANDROID_BUTTON && !dictate_android_needs_tap (e, FALSE) && places->len < KEYS_MAX;
+          g_array_append_val (places, place);
+          g_string_append_printf (said, "%s%s", said->len ? " " : "", e->label);
+        }
+      else
+        ok = FALSE;
+    }
+  g_mutex_unlock (&lock);
+  return ok && places->len > 1;
+}
+
+/* the same thing tapped over and over is a model gone round in a circle */
+static gboolean
+going_round (const char *label)
+{
+  static char *before;
+  static int times;
+  gboolean round;
+
+  g_mutex_lock (&lock);
+  times = !g_strcmp0 (before, label) ? times + 1 : 1;
+  g_set_str (&before, label);
+  round = times > SAME_TAPS_MAX;
+  if (round)
+    times = 0;
+  g_mutex_unlock (&lock);
+  return round;
+}
+
 JsonNode *
 tool_android_tap (JsonObject *args, ToolRun *run, GError **error)
 {
   g_auto (DictateAndroidElement) e = { 0 };
   g_autofree char *package = NULL;
   g_autofree char *request = NULL;
-  gboolean written;
+  g_autoptr (GArray) places = g_array_new (FALSE, FALSE, 2 * sizeof (int));
+  g_autoptr (GString) keys = g_string_new (NULL);
+  const char *words = tool_arg_string (args, "button");
+  gboolean written, whole;
 
+  g_mutex_lock (&lock);
+  whole = last && words && numbered (last, words);
+  g_mutex_unlock (&lock);
+  if (words && !whole && keys_of (words, places, keys))
+    {
+      JsonNode *node;
+
+      for (guint i = 0; !tool_run_dry (run) && i < places->len; i++)
+        {
+          const int *place = (const int *) (places->data + i * 2 * sizeof (int));
+          g_autofree char *tap = tap_request (place[0], place[1]);
+
+          if (!tell (tap, tool_run_cancellable (run), error))
+            return NULL;
+        }
+      node = screen_after (run, NULL);
+      json_object_set_string_member (json_node_get_object (node), "tapped", keys->str);
+      return node;
+    }
   if (!wanted (args, &e, &package, error))
     return NULL;
+  if (going_round (*e.label ? e.label : e.id))
+    {
+      tool_error (error, "You have tapped that several times running, so it was not tapped again. Read the screen: "
+                  "is it the one you want? For several keys of a keypad give them together, as button \"128\". If "
+                  "you cannot get further, tell the user how far you got.");
+      return NULL;
+    }
   g_mutex_lock (&lock);
   written = !g_strcmp0 (typed_package, package);
   g_mutex_unlock (&lock);
@@ -527,7 +714,14 @@ tool_android_tap (JsonObject *args, ToolRun *run, GError **error)
   request = tap_request (e.x, e.y);
   if (!tool_run_dry (run) && !tell (request, tool_run_cancellable (run), error))
     return NULL;
-  return screen_after_tap (run);
+  /* said with the new screen, and kept when that screen is dropped (dictate-remote.c): the numbers the model tapped
+   * mean nothing once their screens are gone, and it must know what it has pressed so far */
+  {
+    JsonNode *node = screen_after_tap (run);
+
+    json_object_set_string_member (json_node_get_object (node), "tapped", *e.label ? e.label : e.id);
+    return node;
+  }
 }
 
 JsonNode *
@@ -546,7 +740,8 @@ tool_android_type (JsonObject *args, ToolRun *run, GError **error)
     return NULL;
   if (e.kind != DICTATE_ANDROID_FIELD)
     {
-      tool_error (error, "That element is not a text field. Tap it, and type into the field that appears.");
+      tool_error (error, "That is not a text field, so nothing can be typed there. To press buttons or keys, use "
+                  "android_tap; to find a text field, tap what should open one.");
       return NULL;
     }
   if (e.password)
@@ -583,7 +778,12 @@ tool_android_type (JsonObject *args, ToolRun *run, GError **error)
     g_ptr_array_remove_index (typed, 0);
   g_ptr_array_add (typed, g_strdup (line));
   g_mutex_unlock (&lock);
-  return screen_after (run, NULL);
+  {
+    JsonNode *node = screen_after (run, NULL);
+
+    json_object_set_string_member (json_node_get_object (node), "typed", line);
+    return node;
+  }
 }
 
 JsonNode *

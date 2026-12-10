@@ -49,6 +49,9 @@ typedef struct {
   /* what the window shows besides the reply, from the tool's thread: "facts", "person", "suggestions", "choices",
    * "written" (DictateTalk's signals of those names); NULL: nothing is shown */
   void (*show) (const char *kind, const char *const *rows, gpointer data);
+  /* where a tool puts a picture of what it saw (a JPEG in base64, to be freed), for a model that looks at pictures;
+   * NULL: this one takes none */
+  char **picture;
 } DictateToolContext;
 
 /* how far a tool reaches (dictate-actions.h): DICTATE_TIER_READ for one there is not */

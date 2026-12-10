@@ -35,6 +35,9 @@ const DictateTool *dictate_tools_table (guint *n);
 gboolean      tool_run_area_on   (ToolRun *run, const char *area);
 /* DICTATE_TEST_DRY_RUN: what reaches outside (an app opened, a message, a call) is only logged */
 gboolean      tool_run_dry       (ToolRun *run);
+/* the model looks at pictures: one of what the tool saw may go with its result (taken) */
+gboolean      tool_run_wants_picture (ToolRun *run);
+void          tool_run_set_picture   (ToolRun *run, char *picture);
 /* private mode with the answer on the speaker: no message or notification texts (DictateToolContext) */
 gboolean      tool_run_private   (ToolRun *run);
 GCancellable *tool_run_cancellable (ToolRun *run);

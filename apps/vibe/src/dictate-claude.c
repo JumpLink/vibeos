@@ -218,7 +218,23 @@ dictate_claude_body (const char *model, GPtrArray *messages, JsonNode *tools)
               json_object_set_string_member (result, "type", "tool_result");
               json_object_set_string_member (result, "tool_use_id",
                                              str (r, "tool_call_id") ? str (r, "tool_call_id") : "");
-              json_object_set_string_member (result, "content", str (r, "content") ? str (r, "content") : "");
+              if (str (r, DICTATE_PICTURE))
+                {
+                  /* the words and the picture of them, in the result */
+                  JsonArray *both = json_array_new ();
+                  JsonObject *image = json_object_new (), *source = json_object_new ();
+
+                  json_array_add_object_element (both, text_block (str (r, "content") ? str (r, "content") : ""));
+                  json_object_set_string_member (source, "type", "base64");
+                  json_object_set_string_member (source, "media_type", "image/jpeg");
+                  json_object_set_string_member (source, "data", str (r, DICTATE_PICTURE));
+                  json_object_set_string_member (image, "type", "image");
+                  json_object_set_object_member (image, "source", source);
+                  json_array_add_object_element (both, image);
+                  json_object_set_array_member (result, "content", both);
+                }
+              else
+                json_object_set_string_member (result, "content", str (r, "content") ? str (r, "content") : "");
               json_array_add_object_element (content, result);
             }
           i--;

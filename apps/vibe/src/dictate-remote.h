@@ -35,6 +35,10 @@ char          *dictate_remote_step        (DictateRemote *self, const char *text
                                            DictateBrainPiece piece, gpointer data, GPtrArray **calls,
                                            GCancellable *cancellable, GError **error);
 void           dictate_remote_add_result  (DictateRemote *self, const char *call_id, const char *result);
+/* a picture (a JPEG in base64) that goes with the result of `call_id`, for the model to look at. A server that does
+ * not take it is asked again without, and no more are wanted: dictate_remote_takes_pictures () is FALSE then */
+void           dictate_remote_add_picture (DictateRemote *self, const char *call_id, const char *picture);
+gboolean       dictate_remote_takes_pictures (DictateRemote *self);
 void           dictate_remote_last_timing (DictateRemote *self, int *read, int *written, double *read_ms,
                                            double *first_ms, double *total_ms);
 

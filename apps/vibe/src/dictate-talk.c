@@ -1241,6 +1241,7 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
     {
       DictateBrainCall *c = calls->pdata[i];
       g_autofree char *result = NULL;
+      g_autofree char *picture = NULL;
       gint64 t0 = g_get_monotonic_time ();
       double ms;
 
@@ -1272,6 +1273,7 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
 
           if (status)
             post_status (self, job->turn, status);
+          ctx.picture = dictate_brain_takes_pictures (self->brain) ? &picture : NULL;
           result = dictate_tools_run (c->name, c->arguments, &ctx,
                                       g_str_has_prefix (c->name, "android_") ? ANDROID_TOOL_TIMEOUT_MS
                                                                               : TOOL_TIMEOUT_MS);
@@ -1281,6 +1283,8 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
       ms = (g_get_monotonic_time () - t0) / 1000.0;
       post_tool (self, job->turn, c->name, c->arguments, result, ms);
       dictate_brain_add_result (self->brain, c->id, result);
+      if (picture)
+        dictate_brain_add_picture (self->brain, c->id, picture);
     }
   return going && current (self, job->turn);
 }

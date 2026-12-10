@@ -70,6 +70,7 @@ manifest_dep = declare_dependency(
   include_directories: include_directories(manifest))
 # (and the sound server, asked where a reply would play for private mode)
 tools_deps = [dependency('libebook-1.2'), dependency('libecal-2.0'), dependency('sqlite3'), dependency('libpulse'),
+              dependency('gdk-pixbuf-2.0'),
               dependency('libsoup-3.0'), dependency('json-glib-1.0'), cc.find_library('m'), manifest_dep]
 # the voices (dictate-voice.h): Piper and Kokoro read espeak-ng's phonemes, Russian's tiny-voca its own front end
 # (dictate-ru.h: numbers and dates in words, the stress, the phones). Navi builds them in from here too.

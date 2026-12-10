@@ -17,6 +17,9 @@
 G_BEGIN_DECLS
 
 #define DICTATE_CLAUDE_VERSION "2026-10-21"
+/* on a tool's message, kept here and never sent as it is: a picture (a JPEG in base64) that goes with its result */
+#define DICTATE_PICTURE "vibeos_picture"
+
 #define DICTATE_CLAUDE_CONTENT "claude_content"
 
 /* whether `model` takes the server's fallback when a safety check declines it, and the effort setting */

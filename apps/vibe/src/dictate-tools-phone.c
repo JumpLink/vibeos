@@ -4235,8 +4235,9 @@ static const DictateTool TOOLS[] = {
     "Opens an Android app (WhatsApp, Bolt, Google Maps, any app from Google Play on this phone) to do something in "
     "it for the user, such as writing a message, finding a place or ordering a ride, and gives its screen as a "
     "numbered list. Then work one step at a time with android_tap (on a button), android_type (into a text field), "
-    "android_scroll and android_back, by the elements' numbers, until it is done. A \"text\" element is only "
-    "something written there. If you are not sure whom or what the user means, ask them. Sending, ordering and "
+    "android_scroll and android_back until it is done. A \"text\" element is only something written there. Tell "
+    "the user a result only as the screen shows it: never work it out or guess it yourself. "
+    "If you are not sure whom or what the user means, ask them. Sending, ordering and "
     "paying happen only when the user taps the card a tap of yours brings up: never say that something was sent, "
     "ordered or booked otherwise. If you cannot finish, say so and how far you got.",
     "{\"type\":\"object\",\"properties\":{"
@@ -4251,9 +4252,13 @@ static const DictateTool TOOLS[] = {
     "{\"type\":\"object\",\"properties\":{}}", tool_android_screen,
     DICTATE_TIER_READ, N_("read an Android app's screen"), TRUE },
   { "android_tap", "access-android", N_("Working in the app…"),
-    "Taps the button or switch with this number on the last screen, and gives the new screen. A button that sends, orders, "
-    "pays, deletes or calls is not tapped at once: the user gets a card to confirm it.",
-    "{\"type\":\"object\",\"properties\":{\"element\":{\"type\":\"integer\"}},\"required\":[\"element\"]}",
+    "Taps a button or switch on the last screen, and gives the new screen. Say which by the words on it (button), "
+    "or, for one without words, by its number (element). On a keypad or calculator give all the keys at once, as "
+    "button \"25+7=\". A button that sends, orders, pays, deletes or calls is not tapped at once: the user gets a card "
+    "to confirm it.",
+    "{\"type\":\"object\",\"properties\":{"
+    "\"button\":{\"type\":\"string\",\"description\":\"The words on it, as the screen has them.\"},"
+    "\"element\":{\"type\":\"integer\",\"description\":\"Its number, when it has no words.\"}}}",
     tool_android_tap, DICTATE_TIER_UNDOABLE, N_("tapped in an Android app"), TRUE },
   { "android_type", "access-android", N_("Working in the app…"),
     "Types text into the text field with this number, in place of what it holds, and gives the new screen. Typing "

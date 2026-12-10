@@ -529,6 +529,19 @@ dictate_brain_add_result (DictateBrain *self, const char *call_id, const char *r
 }
 
 void
+dictate_brain_add_picture (DictateBrain *self, const char *call_id, const char *picture)
+{
+  if (self->remote)
+    dictate_remote_add_picture (self->remote, call_id, picture);
+}
+
+gboolean
+dictate_brain_takes_pictures (DictateBrain *self)
+{
+  return self->remote && dictate_remote_takes_pictures (self->remote);
+}
+
+void
 dictate_brain_last_timing (DictateBrain *self, int *read, int *written, double *read_ms, double *first_ms,
                            double *total_ms)
 {
