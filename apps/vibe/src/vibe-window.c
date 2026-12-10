@@ -91,6 +91,7 @@ typedef struct {
   guint refusals;               /* commands not carried out for the voice, one after the other */
   gboolean ex_opened;           /* I5: an app was opened in this exchange, and is over Vibe now */
   gboolean ex_android;          /* an Android app was used in it, and may be over Vibe when the reply ends */
+  gint64 reply_keep_until;      /* a reply notified and not looked at: the window stays until then (monotonic time) */
   char **ex_suggestions;        /* K2: replies to tap under the answer */
   char *ex_person;              /* the initials of whom the answer is about, for the orb */
   gboolean ex_choices;          /* F1: rows to pick from are in the middle */
@@ -1187,9 +1188,11 @@ static void update_seen (Window *self);
 /* ---- the reply as a notification: an Android app Vibe used stays in front, and the reply is behind it ---- */
 
 #define REPLY_NOTIFICATION "reply"
+#define REPLY_KEEP_S       600   /* a closed window would open empty: how long it waits for the tap on the notification */
 
-/* `text` notified, when this exchange used an Android app and Vibe is not in front. It stays when Vibe closes, and a
- * tap on it opens Vibe on the conversation. (The lock screen shows only an app's icon: nothing of the text) */
+/* `text` notified, when this exchange used an Android app and Vibe is not in front. A tap on it opens Vibe on the
+ * conversation, so the window is not closed for being out of sight until it was looked at, or for REPLY_KEEP_S.
+ * (The lock screen shows only an app's icon: nothing of the text) */
 static void
 notify_unseen (Window *self, const char *text)
 {
@@ -1203,6 +1206,7 @@ notify_unseen (Window *self, const char *text)
   g_notification_set_body (notification, text);
   g_notification_set_priority (notification, G_NOTIFICATION_PRIORITY_HIGH);
   g_application_send_notification (G_APPLICATION (app), REPLY_NOTIFICATION, notification);
+  self->reply_keep_until = g_get_monotonic_time () + REPLY_KEEP_S * G_USEC_PER_SEC;
 }
 
 /* the window left the foreground (another app, the screen off): a countdown stops, and the card waits */
@@ -1213,8 +1217,12 @@ on_window_active (GtkWindow *window, GParamSpec *pspec, Window *self)
 
   if (!gtk_window_is_active (window))
     countdown_wait (self);
-  else if (app)
-    g_application_withdraw_notification (G_APPLICATION (app), REPLY_NOTIFICATION);
+  else
+    {
+      self->reply_keep_until = 0;
+      if (app)
+        g_application_withdraw_notification (G_APPLICATION (app), REPLY_NOTIFICATION);
+    }
   update_seen (self);
 }
 
@@ -3078,7 +3086,7 @@ on_unseen (gpointer data)
   Window *self = data;
 
   /* looked at again in as long */
-  if (vibe_busy (self))
+  if (vibe_busy (self) || g_get_monotonic_time () < self->reply_keep_until)
     return G_SOURCE_CONTINUE;
   self->unseen_id = 0;
   g_message ("window: out of sight and idle for %u s: it closes, and Vibe's models with it", unseen_close_s ());
