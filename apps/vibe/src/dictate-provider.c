@@ -1,26 +1,13 @@
 #include "dictate-provider.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <glib/gstdio.h>
 #include <string.h>
-#include <unistd.h>
 
 static const DictateProvider providers[] = {
-  { "claude", "Claude", "Anthropic", "https://api.anthropic.com/v1", "platform.claude.com",
-    "claude-opus-5-5", DICTATE_API_CLAUDE },
-  { "openai", "OpenAI", "OpenAI", "https://api.openai.com/v1", "platform.openai.com", NULL, DICTATE_API_OPENAI },
-  { "deepseek", "DeepSeek", "DeepSeek", "https://api.deepseek.com/v1", "platform.deepseek.com", NULL,
-    DICTATE_API_OPENAI },
-  { "zai", "GLM", "Z.ai", "https://api.z.ai/api/paas/v4", "z.ai", NULL, DICTATE_API_OPENAI },
+  { "claude", "Claude", "Anthropic", "https://api.anthropic.com/v1", "claude-opus-5-5", DICTATE_API_CLAUDE },
+  { "openai", "OpenAI", "OpenAI", "https://api.openai.com/v1", NULL, DICTATE_API_OPENAI },
+  { "deepseek", "DeepSeek", "DeepSeek", "https://api.deepseek.com/v1", NULL, DICTATE_API_OPENAI },
+  { "zai", "GLM", "Z.ai", "https://api.z.ai/api/paas/v4", NULL, DICTATE_API_OPENAI },
 };
-
-const DictateProvider *
-dictate_providers (guint *n)
-{
-  *n = G_N_ELEMENTS (providers);
-  return providers;
-}
 
 const DictateProvider *
 dictate_provider_by_id (const char *id)
@@ -56,28 +43,6 @@ dictate_provider_for_url (const char *url)
   return NULL;
 }
 
-static char *
-file_of (const DictateProvider *p, const char *what)
-{
-  g_autofree char *name = g_strdup_printf ("%s.%s", p->id, what);
-
-  return g_build_filename (g_get_user_data_dir (), "vibeos-dictate", "providers", name, NULL);
-}
-
-static char *
-read_value (const DictateProvider *p, const char *what)
-{
-  g_autofree char *path = file_of (p, what);
-  char *text = NULL;
-
-  if (!g_file_get_contents (path, &text, NULL, NULL))
-    return NULL;
-  g_strstrip (text);
-  if (!*text)
-    g_clear_pointer (&text, g_free);
-  return text;
-}
-
 /* one line of printable characters: it goes into an HTTP header or a JSON string */
 static gboolean
 value_is_clean (const char *value)
@@ -90,67 +55,49 @@ value_is_clean (const char *value)
   return TRUE;
 }
 
-static gboolean
-write_value (const DictateProvider *p, const char *what, const char *value, GError **error)
+/* `name` under [chat] in vibe.conf, or NULL */
+static char *
+config_value (const char *name)
 {
-  g_autofree char *path = file_of (p, what);
-  g_autofree char *dir = g_path_get_dirname (path);
-  g_autofree char *clean = g_strstrip (g_strdup (value ? value : ""));
+  g_autofree char *path = g_build_filename (g_get_user_config_dir (), "vibeos", "vibe.conf", NULL);
+  g_autoptr (GKeyFile) file = g_key_file_new ();
+  g_autoptr (GError) error = NULL;
+  g_autofree char *value = NULL;
 
-  if (!*clean)
+  if (!g_key_file_load_from_file (file, path, G_KEY_FILE_NONE, &error))
     {
-      if (g_unlink (path) != 0 && errno != ENOENT)
-        {
-          g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (errno), "%s", g_strerror (errno));
-          return FALSE;
-        }
-      return TRUE;
+      /* (the error's words may quote a line of the file, the key's among them: not logged) */
+      if (!g_error_matches (error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+        g_message ("provider: %s could not be read", path);
+      return NULL;
     }
-  if (!value_is_clean (clean))
-    {
-      g_set_error_literal (error, G_FILE_ERROR, G_FILE_ERROR_INVAL, "not one line of letters, digits and signs");
-      return FALSE;
-    }
-  if (g_mkdir_with_parents (dir, 0700) != 0)
-    {
-      g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (errno), "%s", g_strerror (errno));
-      return FALSE;
-    }
-  /* made 0600 from the start, and moved into place whole */
-  return g_file_set_contents_full (path, clean, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, error);
+  value = g_key_file_get_string (file, "chat", name, NULL);
+  if (!value || !*g_strstrip (value) || !value_is_clean (value))
+    return NULL;
+  return g_steal_pointer (&value);
+}
+
+const DictateProvider *
+dictate_provider_chosen (void)
+{
+  g_autofree char *id = config_value ("provider");
+  const DictateProvider *p = dictate_provider_by_id (id);
+
+  if (id && !p && !g_str_equal (id, "vibeos"))
+    g_message ("provider: vibe.conf names no provider Vibe knows, so VibeOS's server is used");
+  return p;
 }
 
 char *
 dictate_provider_key (const DictateProvider *p)
 {
-  return read_value (p, "key");
-}
-
-gboolean
-dictate_provider_set_key (const DictateProvider *p, const char *key, GError **error)
-{
-  return write_value (p, "key", key, error);
+  return dictate_provider_chosen () == p ? config_value ("key") : NULL;
 }
 
 char *
 dictate_provider_model (const DictateProvider *p)
 {
-  char *chosen = read_value (p, "model");
+  char *model = dictate_provider_chosen () == p ? config_value ("model") : NULL;
 
-  return chosen ? chosen : g_strdup (p->model);
-}
-
-gboolean
-dictate_provider_set_model (const DictateProvider *p, const char *model, GError **error)
-{
-  return write_value (p, "model", model, error);
-}
-
-gboolean
-dictate_provider_ready (const DictateProvider *p)
-{
-  g_autofree char *key = dictate_provider_key (p);
-  g_autofree char *model = dictate_provider_model (p);
-
-  return key && model;
+  return model ? model : g_strdup (p->model);
 }

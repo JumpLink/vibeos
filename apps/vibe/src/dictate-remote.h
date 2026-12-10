@@ -7,7 +7,6 @@
  * act on (no network, this phone refused, too many questions) are DICTATE_BRAIN_ERROR_USER, worded for them. */
 #pragma once
 
-#include "dictate-provider.h"
 #include "dictate-brain.h"
 
 G_BEGIN_DECLS
@@ -20,10 +19,6 @@ void           dictate_remote_free        (DictateRemote *self);
  * as fast as the rest; a failure is only logged (the first question tries again) */
 void           dictate_remote_warm        (DictateRemote *self);
 void           dictate_remote_reset       (DictateRemote *self, const char *system);
-/* the ids of the chat models of the user's account with `provider`, with their saved key: so also the check of that
- * key. Blocks. NULL with error; a DICTATE_BRAIN_ERROR_USER one says what the user has to put right */
-GStrv          dictate_remote_list_models (const DictateProvider *provider, GCancellable *cancellable,
-                                           GError **error);
 void           dictate_remote_set_system  (DictateRemote *self, const char *system);
 /* the exchanges the model is given at most, the newest: older ones are dropped as each question comes
  * (DICTATE_TALK_HISTORY) */

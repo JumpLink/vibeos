@@ -1,9 +1,9 @@
 /* dictate-settings: see dictate-settings.h. */
 #include "dictate-settings.h"
 #include "dictate-access.h"
+#include "dictate-agent-page.h"
 #include "dictate-download.h"
 #include "dictate-download-dialog.h"
-#include "dictate-llm-page.h"
 #include "dictate-confirm-page.h"
 #include "dictate-debuglog-page.h"
 #include "dictate-models.h"
@@ -19,12 +19,13 @@
 typedef struct {
   DictateSettingsHooks hooks;
   GtkWidget *window;
-  GtkWidget *models, *privacy;  /* the Models row, and the note on where what Vibe reads goes */
+  GtkWidget *privacy;           /* the note on where what Vibe reads goes */
   GtkWidget *page, *language, *rate, *gender, *verbosity, *quiet, *voice, *confirm, *clear, *viewer;
   GPtrArray *languages;         /* their rows, in dictate_languages' order */
   /* Vibe Dev mode's row and switch (where vibeos-devd is installed), and devd's texts for it: what turning it on
    * means and what turning it off does (vibeos.Devd1.Sessions GetDevMode) */
   GtkWidget *dev, *dev_switch;
+  GtkWidget *agent;             /* under it while it is on: the coding agent's row */
   char *dev_disclosure, *dev_switch_off;
   gboolean dev_syncing;
   gboolean dev_fetching, dev_fetched;  /* devd's texts for the switch: asked for, answered (or not) */
@@ -50,15 +51,12 @@ page_free (gpointer data)
   g_free (p);
 }
 
-/* the Models row, and where what Vibe reads goes: it depends on whose model answers */
+/* where what Vibe reads goes: it depends on whose model answers (dictate-provider.h) */
 static void
-show_models (Page *p)
+show_privacy (Page *p)
 {
-  g_autofree char *chosen = g_settings_get_string (p->hooks.settings, "chat-provider");
-  const DictateProvider *provider = dictate_provider_by_id (chosen);
-  g_autofree char *summary = dictate_llm_summary (p->hooks.settings);
+  const DictateProvider *provider = dictate_provider_chosen ();
 
-  vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->models), summary);
   if (provider)
     {
       /* TRANSLATORS: %s is a company: Anthropic */
@@ -135,7 +133,7 @@ refresh (Page *p)
     vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->confirm), confirm);
   }
   vibeos_list_row_set_activatable (VIBEOS_LIST_ROW (p->clear), p->hooks.has_conversation (p->hooks.data));
-  show_models (p);
+  show_privacy (p);
 }
 
 void
@@ -253,6 +251,7 @@ dev_show (Page *p)
   p->dev_syncing = TRUE;
   g_object_set (p->dev_switch, "active", on, NULL);
   p->dev_syncing = FALSE;
+  gtk_widget_set_visible (p->agent, on);
   if (!installed)
     summary = g_strdup (_("Needs the Vibe developer tools, from Software"));
   else if (p->dev_disclosure && on && p->dev_switch_off)
@@ -431,6 +430,14 @@ dev_ask (Page *p)
   vibeos_dialog_present (dialog, p->window);
 }
 
+static void
+on_agent (VibeosListRow *row, Page *p)
+{
+  vibeos_page_stack_push (p->hooks.pages,
+                          dictate_agent_page_new (p->window, p->hooks.pages, p->hooks.settings, p->hooks.show_card,
+                                                  p->hooks.data));
+}
+
 /* the row, under Development. Where vibeos-devd (the Vibe developer tools) is not installed (its D-Bus service file)
  * it says so, and turning it on offers Software to get them (docs/developer/architecture.md, A13, §5 rule 1) */
 static void
@@ -440,6 +447,10 @@ dev_row (Page *p, GtkWidget *cards)
   p->dev = vibeos_list_row_new (_("Vibe Dev mode"), NULL);
   p->dev_switch = vibeos_list_row_set_switch (VIBEOS_LIST_ROW (p->dev), FALSE);
   vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->dev);
+  p->agent = vibeos_list_row_new (_("Coding agent"), _("Who writes your apps: install it, sign in, pick one"));
+  vibeos_list_row_set_chevron (VIBEOS_LIST_ROW (p->agent));
+  g_signal_connect (p->agent, "clicked", G_CALLBACK (on_agent), p);
+  vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->agent);
   dev_show (p);
   g_signal_connect (p->dev_switch, "notify::active", G_CALLBACK (on_dev_switch), p);
   if (dictate_dev_tools_installed ())
@@ -457,8 +468,6 @@ on_setting_changed (GSettings *settings, const char *key, Page *p)
     show_choices (p);
   else if (g_str_equal (key, DICTATE_DEV_MODE))
     dev_show (p);
-  else if (g_str_equal (key, "chat-provider"))
-    show_models (p);
 }
 
 static void
@@ -694,14 +703,6 @@ on_language_row (VibeosListRow *row, Page *p)
 }
 
 static void
-on_models (VibeosListRow *row, Page *p)
-{
-  vibeos_page_stack_push (p->hooks.pages,
-                          dictate_llm_page_new (p->window, p->hooks.pages, p->hooks.settings, p->hooks.show_card,
-                                                p->hooks.data));
-}
-
-static void
 on_voice (VibeosListRow *row, Page *p)
 {
   vibeos_page_stack_push (p->hooks.pages,
@@ -783,12 +784,6 @@ dictate_settings_page_new (GtkWidget *window, const DictateSettingsHooks *hooks)
   vibeos_top_bar_set_back (VIBEOS_TOP_BAR (bar), TRUE);
   g_signal_connect (bar, "back", G_CALLBACK (on_back), p);
   gtk_box_append (GTK_BOX (p->page), bar);
-
-  /* who answers, and who writes the apps */
-  p->models = vibeos_list_row_new (_("Models"), NULL);
-  vibeos_list_row_set_chevron (VIBEOS_LIST_ROW (p->models));
-  g_signal_connect (p->models, "clicked", G_CALLBACK (on_models), p);
-  vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->models);
 
   /* how Vibe talks */
   p->language = vibeos_list_row_new (_("Language"), _("What Vibe hears and speaks"));

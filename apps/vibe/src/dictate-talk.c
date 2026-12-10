@@ -213,11 +213,10 @@ static char *
 find_brain (DictateTalk *self)
 {
   g_autofree char *chosen = g_settings_get_string (self->settings, "talk-brain");
-  g_autofree char *own = g_settings_get_string (self->settings, "chat-provider");
-  const DictateProvider *provider = dictate_provider_by_id (own);
+  const DictateProvider *provider = dictate_provider_chosen ();
   g_autoptr (GPtrArray) dirs = NULL;
 
-  /* the user's own account, chosen in Settings, Models; "vibeos" is the talk-brain setting */
+  /* the user's own account, where vibe.conf names one (dictate-provider.h) */
   if (provider)
     return g_strdup (dictate_provider_url (provider));
 

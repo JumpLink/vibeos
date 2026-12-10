@@ -543,7 +543,7 @@ profiles_get (ToolRun *run, GError **error)
   return reply ? g_variant_get_child_value (reply, 0) : NULL;
 }
 
-/* the coding agent the user chose in Vibe's settings, under Models; "" or NULL for none */
+/* the coding agent the user chose in Vibe's settings (Coding agent); "" or NULL for none */
 static char *
 preferred_agent (void)
 {
@@ -1405,7 +1405,7 @@ which_agent (GVariant *profiles, const char *agent, GError **error)
   guint installed = 0;
   g_autofree char *preferred = preferred_agent ();
 
-  /* none named: the one the user chose in Settings, Models */
+  /* none named: the one the user chose in Settings */
   if (!agent && preferred && *preferred && (found = profile_find (profiles, preferred)))
     return found;
   if (agent)

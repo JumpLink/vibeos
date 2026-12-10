@@ -3,7 +3,6 @@
  * templates want user and assistant by turns), and the turn can be taken out of it as if never asked. With the
  * user's own account (Claude, or an OpenAI-style one): their key goes to that company, the phone's id and secret
  * never; Claude's tool loop sends its thinking back in the turn that made it, and not after. */
-#include <glib/gstdio.h>
 #include <string.h>
 #include <json-glib/json-glib.h>
 #include <libsoup/soup.h>
@@ -148,26 +147,6 @@ on_openai (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTa
   soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, ASKED, strlen (ASKED));
 }
 
-static void
-on_models_list (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTable *query, gpointer data)
-{
-  static const char LIST[] = "{\"data\":[{\"id\":\"some-model\"},{\"id\":\"text-embedding-1\"},{\"id\":\"tts-1\"},"
-                             "{\"id\":\"other-model\"}]}";
-  Server *s = data;
-  const char *key = soup_message_headers_get_one (soup_server_message_get_request_headers (msg), "Authorization");
-
-  g_mutex_lock (&s->lock);
-  keep_request (s, msg);
-  g_mutex_unlock (&s->lock);
-  if (g_strcmp0 (key, "Bearer sk-open-9"))
-    {
-      soup_server_message_set_status (msg, 401, NULL);
-      return;
-    }
-  soup_server_message_set_status (msg, 200, NULL);
-  soup_server_message_set_response (msg, "application/json", SOUP_MEMORY_STATIC, LIST, strlen (LIST));
-}
-
 static gpointer
 server_thread (gpointer data)
 {
@@ -182,7 +161,6 @@ server_thread (gpointer data)
   soup_server_add_handler (server, "/v1/chat/completions", on_chat, s, NULL);
   soup_server_add_handler (server, "/claude/v1/messages", on_claude, s, NULL);
   soup_server_add_handler (server, "/openai/v1/chat/completions", on_openai, s, NULL);
-  soup_server_add_handler (server, "/openai/v1/models", on_models_list, s, NULL);
   g_assert_true (soup_server_listen_local (server, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, NULL));
   uris = soup_server_get_uris (server);
   g_mutex_lock (&s->lock);
@@ -330,6 +308,17 @@ assert_lacks (const char *text, const char *part)
     g_error ("\"%s\" in: %s", part, text);
 }
 
+/* ~/.config/vibeos/vibe.conf, in the test's own directories */
+static void
+write_conf (const char *text)
+{
+  g_autofree char *dir = g_build_filename (g_get_user_config_dir (), "vibeos", NULL);
+  g_autofree char *path = g_build_filename (dir, "vibe.conf", NULL);
+
+  g_assert_cmpint (g_mkdir_with_parents (dir, 0700), ==, 0);
+  g_assert_true (g_file_set_contents (path, text, -1, NULL));
+}
+
 /* nothing that names this phone */
 static void
 assert_anonymous (Server *s)
@@ -356,10 +345,9 @@ test_claude (void)
 
   g_setenv ("VIBE_CLAUDE_URL", url, TRUE);
   g_assert_true (dictate_provider_for_url (url) == claude);
-  g_assert_false (dictate_provider_ready (claude));
-  g_assert_true (dictate_provider_set_key (claude, "sk-test-123", &error));
-  g_assert_no_error (error);
-  g_assert_true (dictate_provider_ready (claude));       /* Claude has a model before one is chosen */
+  g_assert_null (dictate_provider_chosen ());
+  write_conf ("[chat]\nprovider=claude\nkey=sk-test-123\n");     /* no model: Claude has one of its own */
+  g_assert_true (dictate_provider_chosen () == claude);
 
   remote = dictate_remote_new (url);
   dictate_remote_reset (remote, "You are a test.");
@@ -407,8 +395,6 @@ test_claude (void)
   assert_has (error->message, "did not accept your key");
 
   dictate_remote_free (remote);
-  g_assert_true (dictate_provider_set_key (claude, NULL, NULL));
-  g_assert_false (dictate_provider_ready (claude));
   g_unsetenv ("VIBE_CLAUDE_URL");
   server_stop (&s, thread);
 }
@@ -419,7 +405,6 @@ test_openai (void)
   Server s = { 0 };
   GThread *thread = server_start (&s, 0);
   g_autofree char *url = g_strdup_printf ("http://127.0.0.1:%u/openai/v1", s.port);
-  const DictateProvider *openai = dictate_provider_by_id ("openai");
   g_autoptr (GError) error = NULL;
   g_autoptr (GPtrArray) calls = NULL;
   g_autofree char *reply = NULL;
@@ -429,13 +414,13 @@ test_openai (void)
   remote = dictate_remote_new (url);
   dictate_remote_reset (remote, "You are a test.");
   /* no key, no model: said so, and nothing is sent */
+  write_conf ("[chat]\nprovider=openai\n");
   g_assert_null (dictate_remote_step (remote, "Hello.", NULL, NULL, NULL, &calls, NULL, &error));
   g_assert_error (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_USER);
   g_assert_null (s.body);
   g_clear_error (&error);
 
-  g_assert_true (dictate_provider_set_key (openai, "  sk-open-9 \n", &error));
-  g_assert_true (dictate_provider_set_model (openai, "some-model", &error));
+  write_conf ("[chat]\nprovider=openai\nkey = sk-open-9 \nmodel=some-model\n");
   reply = ask (remote, "Hello.");
   g_assert_cmpstr (reply, ==, "Who would you like to call?");
   assert_has (s.headers, "Authorization=Bearer sk-open-9;");
@@ -443,51 +428,47 @@ test_openai (void)
   assert_has (s.body, "\"model\":\"some-model\"");
   assert_has (s.body, "max_completion_tokens");
   assert_lacks (s.body, "temperature");
-  dictate_remote_free (remote);
-
-  /* the account's chat models; a wrong key is said so */
+  /* a model changed in the file is the next question's */
+  write_conf ("[chat]\nprovider=openai\nkey=sk-open-9\nmodel=other-model\n");
   {
-    g_auto (GStrv) models = dictate_remote_list_models (openai, NULL, &error);
-    g_autofree char *joined = NULL;
+    g_autofree char *again = ask (remote, "Hello again.");
 
-    g_assert_no_error (error);
-    joined = g_strjoinv (",", models);
-    g_assert_cmpstr (joined, ==, "some-model,other-model");
-    assert_anonymous (&s);
-    g_assert_true (dictate_provider_set_key (openai, "sk-wrong", NULL));
-    g_assert_null (dictate_remote_list_models (openai, NULL, &error));
-    g_assert_error (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_USER);
-    g_clear_error (&error);
+    assert_has (s.body, "\"model\":\"other-model\"");
   }
+  dictate_remote_free (remote);
   g_unsetenv ("VIBE_OPENAI_URL");
   server_stop (&s, thread);
 }
 
-/* what is kept: only one line, only for its own provider, readable by the user alone */
+/* vibe.conf: without it VibeOS's server; with it, only the provider it names has its key */
 static void
-test_provider_files (void)
+test_config_file (void)
 {
   const DictateProvider *deepseek = dictate_provider_by_id ("deepseek");
-  g_autofree char *path = g_build_filename (g_get_user_data_dir (), "vibeos-dictate", "providers", "deepseek.key", NULL);
+  const DictateProvider *openai = dictate_provider_by_id ("openai");
   g_autofree char *key = NULL;
-  g_autoptr (GError) error = NULL;
-  GStatBuf st;
 
   g_assert_null (dictate_provider_by_id ("vibeos"));
   g_assert_null (dictate_provider_for_url ("https://vibeos.top:8443/v1"));
   g_assert_null (dictate_provider_for_url ("https://api.openai.com.example.org/v1"));
-  g_assert_false (dictate_provider_set_key (deepseek, "two\nlines", &error));
-  g_clear_error (&error);
-  g_assert_false (dictate_provider_set_key (deepseek, "a key with spaces", &error));
-  g_clear_error (&error);
-  g_assert_true (dictate_provider_set_key (deepseek, "abc123", &error));
-  g_assert_cmpint (g_stat (path, &st), ==, 0);
-  g_assert_cmpint (st.st_mode & 0777, ==, 0600);
+  g_assert_null (dictate_provider_chosen ());
+  g_assert_null (dictate_provider_key (openai));
+
+  write_conf ("# mine\n[chat]\nprovider=deepseek\nkey=abc123\n");
+  g_assert_true (dictate_provider_chosen () == deepseek);
   key = dictate_provider_key (deepseek);
   g_assert_cmpstr (key, ==, "abc123");
-  g_assert_false (dictate_provider_ready (deepseek));      /* no model chosen yet */
-  g_assert_true (dictate_provider_set_key (deepseek, "", &error));
+  g_assert_null (dictate_provider_key (openai));           /* never another company's key */
+  g_assert_null (dictate_provider_model (deepseek));       /* it must name one */
+
+  write_conf ("[chat]\nprovider=deepseek\nkey=a key with spaces\n");
   g_assert_null (dictate_provider_key (deepseek));
+  write_conf ("[chat]\nprovider=somebody\nkey=abc\n");
+  g_assert_null (dictate_provider_chosen ());
+  write_conf ("[chat]\nprovider=vibeos\n");
+  g_assert_null (dictate_provider_chosen ());
+  write_conf ("not a config file\n");
+  g_assert_null (dictate_provider_chosen ());
 }
 
 int
@@ -500,6 +481,6 @@ main (int argc, char **argv)
   g_test_add_func ("/remote/forget-unanswered", test_forget_unanswered);
   g_test_add_func ("/remote/claude", test_claude);
   g_test_add_func ("/remote/openai", test_openai);
-  g_test_add_func ("/remote/provider-files", test_provider_files);
+  g_test_add_func ("/remote/config-file", test_config_file);
   return g_test_run ();
 }

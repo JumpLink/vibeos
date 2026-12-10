@@ -2901,7 +2901,7 @@ settings_about (gpointer data)
   vibeos_about_present (self->window, &agent_about);
 }
 
-/* a card from Settings' Models page: the conversation again, with it */
+/* a card from Settings' Coding agent page: the conversation again, with it */
 static void
 settings_show_card (DictateAction *action, gpointer data)
 {

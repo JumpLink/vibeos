@@ -418,8 +418,8 @@ call (DictateRemote *self, SoupMessage **msg, const char *method, const char *ur
       g_object_unref (in);
       if (self->provider && (status == SOUP_STATUS_UNAUTHORIZED || status == SOUP_STATUS_FORBIDDEN))
         {
-          g_autofree char *refused = g_strdup_printf (_("%s did not accept your key. Check it in Vibe's settings, "
-                                                        "under Models."), self->provider->name);
+          g_autofree char *refused = g_strdup_printf (_("%s did not accept your key. Check the key in vibe.conf."),
+                                                      self->provider->name);
           user_error (error, refused);
           return NULL;
         }
@@ -427,7 +427,7 @@ call (DictateRemote *self, SoupMessage **msg, const char *method, const char *ur
                              || status == SOUP_STATUS_PAYMENT_REQUIRED))
         {
           g_autofree char *refused = g_strdup_printf (_("%s did not take the question (error %u). Check the model "
-                                                        "and your account in Vibe's settings, under Models."),
+                                                        "in vibe.conf, and your account."),
                                                       self->provider->name, status);
           user_error (error, refused);
           return NULL;
@@ -470,62 +470,6 @@ call (DictateRemote *self, SoupMessage **msg, const char *method, const char *ur
 }
 
 /* the server's model, the first it lists */
-/* not a model to chat with, by its name: an account lists every kind it has */
-static gboolean
-other_kind (const char *id)
-{
-  static const char *const parts[] = { "embedding", "tts", "whisper", "audio", "realtime", "image", "moderation",
-                                       "transcribe", "dall-e", "davinci", "babbage", "sora", NULL };
-
-  for (int i = 0; parts[i]; i++)
-    if (strstr (id, parts[i]))
-      return TRUE;
-  return FALSE;
-}
-
-GStrv
-dictate_remote_list_models (const DictateProvider *provider, GCancellable *cancellable, GError **error)
-{
-  DictateRemote *self = dictate_remote_new (dictate_provider_url (provider));
-  g_autofree char *url = g_strconcat (self->base, "/models",
-                                      provider->api == DICTATE_API_CLAUDE ? "?limit=100" : "", NULL);
-  g_autoptr (SoupMessage) msg = NULL;
-  g_autoptr (JsonParser) parser = json_parser_new ();
-  g_autoptr (GStrvBuilder) ids = g_strv_builder_new ();
-  g_autoptr (GInputStream) in = call (self, &msg, "GET", url, NULL, cancellable, error);
-  GStrv list = NULL;
-  JsonNode *root, *data;
-
-  if (!in || !json_parser_load_from_stream (parser, in, cancellable, error))
-    goto out;
-  root = json_parser_get_root (parser);
-  data = root && JSON_NODE_HOLDS_OBJECT (root) ? json_object_get_member (json_node_get_object (root), "data") : NULL;
-  if (data && JSON_NODE_HOLDS_ARRAY (data))
-    {
-      JsonArray *all = json_node_get_array (data);
-
-      for (guint i = 0; i < json_array_get_length (all); i++)
-        {
-          JsonNode *one = json_array_get_element (all, i);
-          const char *id = JSON_NODE_HOLDS_OBJECT (one)
-                           ? json_object_get_string_member_with_default (json_node_get_object (one), "id", NULL) : NULL;
-
-          if (id && *id && !other_kind (id))
-            g_strv_builder_add (ids, id);
-        }
-    }
-  list = g_strv_builder_end (ids);
-  if (!list[0])
-    {
-      g_clear_pointer (&list, g_strfreev);
-      user_error (error, _("That account has no model to chat with."));
-    }
-out:
-  g_clear_object (&in);
-  dictate_remote_free (self);
-  return list;
-}
-
 static gboolean
 find_model (DictateRemote *self, GCancellable *cancellable, GError **error)
 {
@@ -536,7 +480,7 @@ find_model (DictateRemote *self, GCancellable *cancellable, GError **error)
   JsonObject *root;
   JsonArray *data;
 
-  /* with the user's own account, the model is the one chosen in the settings */
+  /* with the user's own account, the model is vibe.conf's */
   if (self->provider)
     {
       g_autofree char *key = dictate_provider_key (self->provider);
@@ -546,8 +490,8 @@ find_model (DictateRemote *self, GCancellable *cancellable, GError **error)
         return TRUE;
       g_clear_pointer (&self->model, g_free);
       {
-        g_autofree char *missing = g_strdup_printf (_("%s needs a key and a model: add them in Vibe's settings, "
-                                                      "under Models."), self->provider->name);
+        g_autofree char *missing = g_strdup_printf (_("%s needs a key and a model in vibe.conf."),
+                                                    self->provider->name);
         user_error (error, missing);
       }
       return FALSE;
@@ -737,6 +681,9 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
   self->read = self->written = 0;
   self->read_ms = self->first_ms = self->total_ms = -1;
   *calls_out = NULL;
+  /* a model changed in vibe.conf is used from the next question on */
+  if (self->provider && text)
+    g_clear_pointer (&self->model, g_free);
   if (!self->model && !find_model (self, cancellable, error))
     return NULL;
   if (text)
