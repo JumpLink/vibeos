@@ -449,6 +449,35 @@ const withGps = order(full({wifi: {connected: true, level: 4}, bluetooth: {conne
 const noArrow = order(full({wifi: {connected: true, level: 4}, bluetooth: {connected: true}}));
 check(withGps.length === noArrow.length + 1 && withGps[3] === 32 && withGps[4] === 42,
     `the GPS arrow between the networks and Bluetooth (${withGps.join(' ')} / ${noArrow.join(' ')})`);
+// ... light blue once the GPS has a fix, white while it is looking: the bar drawn both ways, its blue pixels counted
+function bluePixels(file) {
+    const pb = GdkPixbuf.Pixbuf.new_from_file(file);
+    const px = pb.get_pixels(), stride = pb.get_rowstride(), n = pb.get_n_channels();
+    let count = 0;
+    for (let y = 0; y < pb.get_height(); y++) {
+        // the system icons' half of the bar: the notification icons' stand-ins are blue too
+        for (let x = 560; x < pb.get_width(); x++) {
+            const i = y * stride + x * n;
+            if (Math.abs(px[i] - 100) < 12 && Math.abs(px[i + 1] - 181) < 12 && Math.abs(px[i + 2] - 246) < 12)
+                count++;
+        }
+    }
+    return count;
+}
+const gpsState = locked => full({wifi: {connected: true, level: 4}, gps: {inUse: true, locked}});
+const surfaces = [false, true].map(locked => {
+    const surface = new Cairo.ImageSurface(Cairo.Format.RGB24, 1080, H);
+    const cr = new Cairo.Context(surface);
+    cr.setSourceRGB(0.13, 0.13, 0.14);
+    cr.paint();
+    paintSystemIcons(cr, gpsState(locked), 889, CY, 889 - SYSTEM_SPAN);
+    cr.$dispose();
+    const file = `${SHOTS}/s10e-gps-${locked ? 'locked' : 'looking'}.png`;
+    surface.writeToPNG(file);
+    return bluePixels(file);
+});
+check(surfaces[0] === 0, `looking for a fix: the arrow is not blue (${surfaces[0]} blue pixels)`);
+check(surfaces[1] > 150, `a fix: the arrow is light blue (${surfaces[1]} blue pixels)`);
 const noModem = order(full({mobile: {present: false}, ethernet: {connected: true, default: true},
     wifi: {connected: true, level: 4}}));
 check(noModem.length === 3, `LAN default without a modem: battery, Wi-Fi, LAN (${noModem.join(' ')})`);

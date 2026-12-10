@@ -27,6 +27,9 @@ Gio._promisify(NM.Client, 'new_async');
 const GEOCLUE_BUS = 'org.freedesktop.GeoClue2';
 const GEOCLUE_PATH = '/org/freedesktop/GeoClue2/Manager';
 const GEOCLUE_MANAGER = 'org.freedesktop.GeoClue2.Manager';
+// Whether the GPS has a fix: "1" or "0", nothing else, from the phone's GNSS daemon (the S10e's and the S20's
+// vibeos-gnss writes it). GeoClue does not say; on a phone without the file the arrow stays white
+const GPS_FIX_FILE = '/run/vibeos-gnss/status/fix';
 const UPOWER_BUS = 'org.freedesktop.UPower';
 const UPOWER_PATH = '/org/freedesktop/UPower';
 const DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
@@ -176,8 +179,10 @@ export const SystemState = GObject.registerClass({
         this.powerSave = null;          // null: no power-profiles-daemon
         this.bluetooth = {available: false, powered: false, connected: false, name: ''};
         this.airplane = false;
-        // an app is getting the phone's position (navigation, the weather…): the status bar's arrow
-        this.gps = {inUse: false};
+        // an app is getting the phone's position (navigation, the weather…): the status bar's arrow; locked: the
+        // GPS has a fix, and the arrow is blue
+        this.gps = {inUse: false, locked: false};
+        this._gpsFix = false;
         this.torch = null;              // null: no torch LED
         this._torch = findTorch();
         // Settings' Microphone and Camera switches, for every app (privacy.js): true while one is off
@@ -225,13 +230,33 @@ export const SystemState = GObject.registerClass({
                     'notify::g-name-owner', () => this._syncLocationUse(), this);
                 this._syncLocationUse();
             });
+        this._fixFile = Gio.File.new_for_path(GPS_FIX_FILE);
+        this._fixMonitor = this._fixFile.monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this._fixMonitor.connect('changed', () => this._readGpsFix());
+        this._readGpsFix();
+    }
+
+    _readGpsFix() {
+        this._fixFile.load_contents_async(this._cancellable, (file, res) => {
+            let fix = false;
+            try {
+                fix = new TextDecoder().decode(file.load_contents_finish(res)[1]).trim() === '1';
+            } catch (e) {
+                // no such file: a phone whose GPS does not say (or the shell going)
+                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+            }
+            this._gpsFix = fix;
+            this._syncLocationUse();
+        });
     }
 
     _syncLocationUse() {
         const inUse = !!this._geoclue?.g_name_owner && !!this._geoclue.get_cached_property('InUse')?.unpack();
-        if (inUse === this.gps.inUse)
+        const locked = inUse && this._gpsFix;
+        if (inUse === this.gps.inUse && locked === this.gps.locked)
             return;
-        this.gps = {inUse};
+        this.gps = {inUse, locked};
         this._changed();
     }
 
@@ -861,6 +886,8 @@ export const SystemState = GObject.registerClass({
     destroy() {
         this._privacy.destroy();
         this._cancellable.cancel();
+        this._fixMonitor?.cancel();
+        this._fixMonitor = null;
         if (this._changedId)
             global.compositor.get_laters().remove(this._changedId);
         if (this._chargeSpeedId)

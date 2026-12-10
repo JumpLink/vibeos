@@ -64,8 +64,10 @@ const BLUETOOTH_W = 42;                 // stat_sys_data_bluetooth_connected: a 
 const LAN_H = 30;
 const LAN_W = LAN_H * 640 / 512;
 const SHIELD_W = 32;
-// Font Awesome Free's location-arrow (512 x 512) while an app gets the phone's position, the owner's choice
+// Font Awesome Free's location-arrow (512 x 512) while an app gets the phone's position, the owner's choice; light
+// blue once the GPS has a fix and navigation can start (the owner's), white while it is still looking
 const GPS_W = 32;
+const GPS_LOCKED_COLOUR = [100, 181, 246];
 // the network type left of the signal (5G, LTE, H+…): a technical label, the same in every language, its capitals as
 // tall as the signal's third bar; DATA_TYPE_GAP from the signal, the widest ("LTE") in DATA_TYPE_SPAN's 72 px
 const DATA_TYPE_FONT = 'Google Sans Flex, VibeOS Roboto 37px @wght=600,wdth=100,ROND=100,opsz=17';
@@ -386,8 +388,10 @@ export function fitSystemIcons(state, end, start = -Infinity, cr = null, centerY
     // adapter is in")
     if (ethernet?.connected)
         icons.push([LAN_W, x => paintIcon(cr, 'fa_network_wired', x, centerY - LAN_W / 2, LAN_W, Color.white)]);
-    if (gps?.inUse)
-        icons.push([GPS_W, x => paintIcon(cr, 'fa_location_arrow', x, centerY - GPS_W / 2, GPS_W, Color.white)]);
+    if (gps?.inUse) {
+        icons.push([GPS_W, x => paintIcon(cr, 'fa_location_arrow', x, centerY - GPS_W / 2, GPS_W,
+            gps.locked ? GPS_LOCKED_COLOUR : Color.white)]);
+    }
     // a device connected over Bluetooth (a car, headphones), as Android 12 on shows it: left of the mobile network,
     // or of Wi-Fi without one; nothing for Bluetooth that is only on
     if (bluetooth?.connected) {
@@ -420,7 +424,7 @@ function systemIconsKey(state) {
     const {wifi, mobile, battery, powerSave, micOff, cameraOff, bluetooth, ethernet, vpn, gps} = state;
     return [battery.present, battery.level, battery.plugged, !!powerSave, wifiShown(state), wifi.level, mobile.present,
         mobile.level, mobile.dataType, !!micOff, !!cameraOff, !!bluetooth?.connected, !!ethernet?.connected,
-        !!vpn?.connected, !!gps?.inUse].join();
+        !!vpn?.connected, !!gps?.inUse, !!gps?.locked].join();
 }
 
 export const SystemIcons = GObject.registerClass(
