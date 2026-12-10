@@ -308,4 +308,3 @@ calculator's constructive reals are under the SGI/HP CRCalc notice, and Roboto a
 licences of what they change (the mutter patches are GPL-2.0-or-later, like mutter); each folder's README names its
 licence.
 
-Versions published before 10 December 2026 were under the [MIT license](LICENSE.MIT) and stay so.
