@@ -1196,8 +1196,12 @@ on_suspended (gpointer data, bool suspended)
   g_message ("%s", suspended ? "suspended: the parallax stops" : "shown again: the parallax follows the phone");
   A.suspended = suspended;
   parallax_run (A.par, !suspended && !N.external);
-  if (!suspended)
+  if (!suspended) {
+    /* the minute's timer does not run while the phone sleeps: the clock would show the time it went to sleep at
+     * until the timer's rest has passed */
+    home_clock_tick ();
     wl_schedule (N.wl);
+  }
 }
 
 static gboolean
