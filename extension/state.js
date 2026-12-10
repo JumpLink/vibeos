@@ -23,6 +23,10 @@ import {setUserOrientationLock, userOrientationLock} from './rotation.js';
 
 Gio._promisify(NM.Client, 'new_async');
 
+// GeoClue, the way apps get the phone's position (VibeOS sets it to the GPS alone, no network lookups)
+const GEOCLUE_BUS = 'org.freedesktop.GeoClue2';
+const GEOCLUE_PATH = '/org/freedesktop/GeoClue2/Manager';
+const GEOCLUE_MANAGER = 'org.freedesktop.GeoClue2.Manager';
 const UPOWER_BUS = 'org.freedesktop.UPower';
 const UPOWER_PATH = '/org/freedesktop/UPower';
 const DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
@@ -172,6 +176,8 @@ export const SystemState = GObject.registerClass({
         this.powerSave = null;          // null: no power-profiles-daemon
         this.bluetooth = {available: false, powered: false, connected: false, name: ''};
         this.airplane = false;
+        // an app is getting the phone's position (navigation, the weather…): the status bar's arrow
+        this.gps = {inUse: false};
         this.torch = null;              // null: no torch LED
         this._torch = findTorch();
         // Settings' Microphone and Camera switches, for every app (privacy.js): true while one is off
@@ -201,7 +207,32 @@ export const SystemState = GObject.registerClass({
         this._initBattery();
         this._initBluetooth();
         this._initRfkill();
+        this._initLocationUse();
         this._syncTorch();
+    }
+
+    // GeoClue says whether any app has it running. It starts when one asks and leaves when none needs it: this never
+    // starts it, follows its name, and nothing is in use while it is gone
+    _initLocationUse() {
+        Gio.DBusProxy.new(Gio.DBus.system, Gio.DBusProxyFlags.DO_NOT_AUTO_START, null,
+            GEOCLUE_BUS, GEOCLUE_PATH, GEOCLUE_MANAGER, this._cancellable, (o, res) => {
+                try {
+                    this._geoclue = Gio.DBusProxy.new_finish(res);
+                } catch (e) {
+                    return;
+                }
+                this._geoclue.connectObject('g-properties-changed', () => this._syncLocationUse(),
+                    'notify::g-name-owner', () => this._syncLocationUse(), this);
+                this._syncLocationUse();
+            });
+    }
+
+    _syncLocationUse() {
+        const inUse = !!this._geoclue?.g_name_owner && !!this._geoclue.get_cached_property('InUse')?.unpack();
+        if (inUse === this.gps.inUse)
+            return;
+        this.gps = {inUse};
+        this._changed();
     }
 
     // coalesce bursts of property changes into one 'changed' before the next frame
@@ -842,7 +873,8 @@ export const SystemState = GObject.registerClass({
         this._brightness.destroy();
         for (const obj of [this._notifications, this._interface, this._location, this._touchscreen, this._power,
             this._color, this._client, this._wifiDevice, this._accessPoint, this._modemDevice, this._modem, this._mmModem,
-            this._upower, this._upowerDaemon, this._ppd, this._bt, this._rfkill, ...this._ethDevices ?? [],
+            this._upower, this._upowerDaemon, this._ppd, this._bt, this._rfkill, this._geoclue,
+            ...this._ethDevices ?? [],
             ...this._vpnConnections ?? []])
             obj?.disconnectObject(this);
         const devices = this._bt.get_devices();

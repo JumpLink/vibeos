@@ -43,11 +43,11 @@ const LAND_RAISE = 16;
 const PAD_START = 25;
 const OPEN_END = 85;
 const TABLET_END = 74;                  // a tablet's: the battery's charging bolt ends this far from the edge
-export const SYSTEM_SPAN = 543;         // the microphone and camera off icons, Bluetooth, the data type, signal,
-                                        // Wi-Fi and the widest battery (228) end to end, and room. With the LAN and
-                                        // the VPN shield the widest is 519 (a LAN that is not the default network
-                                        // beside Wi-Fi, Bluetooth, both off icons and a VPN; tests/lan-status.sh);
-                                        // what does not fit is a dot
+export const SYSTEM_SPAN = 594;         // the microphone and camera off icons, Bluetooth, the data type, signal,
+                                        // Wi-Fi and the widest battery (228) end to end, and room. With the LAN, the
+                                        // GPS arrow and the VPN shield the widest is 570 (a LAN that is not the
+                                        // default network beside Wi-Fi, Bluetooth, both off icons and a VPN;
+                                        // tests/lan-status.sh); what does not fit is a dot
 const ICONS_TAIL = 2;                   // the battery's antialiased edge past its end
 const ICON_GAP = 19;                    // between signal, Wi-Fi and battery
 const ICON_H = 36;                      // signal and Wi-Fi
@@ -64,6 +64,8 @@ const BLUETOOTH_W = 42;                 // stat_sys_data_bluetooth_connected: a 
 const LAN_H = 30;
 const LAN_W = LAN_H * 640 / 512;
 const SHIELD_W = 32;
+// Font Awesome Free's location-arrow (512 x 512) while an app gets the phone's position, the owner's choice
+const GPS_W = 32;
 // the network type left of the signal (5G, LTE, H+…): a technical label, the same in every language, its capitals as
 // tall as the signal's third bar; DATA_TYPE_GAP from the signal, the widest ("LTE") in DATA_TYPE_SPAN's 72 px
 const DATA_TYPE_FONT = 'Google Sans Flex, VibeOS Roboto 37px @wght=600,wdth=100,ROND=100,opsz=17';
@@ -336,9 +338,10 @@ function wifiShown({wifi, mobile, ethernet}) {
 }
 
 // The right-hand system icons, right-aligned at @end (screen px) and centred on @centerY; the shade header draws the
-// same cluster. From the end: battery, Wi-Fi, the mobile signal and its data type, the LAN, Bluetooth, the camera
-// and microphone off icons, the VPN shield: Android's order (config_statusBarIcons: vpn, bluetooth…, ethernet, wifi,
-// mobile, battery) where it has the icon, the LAN left of both the networks Android puts it before. None starts
+// same cluster. From the end: battery, Wi-Fi, the mobile signal and its data type, the LAN, the GPS arrow while the
+// position is in use, Bluetooth, the camera and microphone off icons, the VPN shield: Android's order
+// (config_statusBarIcons: vpn, bluetooth…, ethernet, wifi, mobile, battery) where it has the icon, the LAN left of
+// both the networks Android puts it before, the arrow beside the networks (the owner's place for it). None starts
 // before @start (a punch hole in the bar's middle, the S20 FE's): those that would are one dot, as Android's
 // StatusIconContainer draws them, the battery and the networks the last to go. Returns where they start.
 export function paintSystemIcons(cr, state, end, centerY, start = -Infinity) {
@@ -359,7 +362,7 @@ export function paintSystemIcons(cr, state, end, centerY, start = -Infinity) {
 // The icons paintSystemIcons draws ([width, paint(x)], from the end), whether the dot is drawn, and where they start;
 // @cr null: the sizes only
 export function fitSystemIcons(state, end, start = -Infinity, cr = null, centerY = 0) {
-    const {wifi, mobile, battery, powerSave, micOff, cameraOff, bluetooth, ethernet, vpn} = state;
+    const {wifi, mobile, battery, powerSave, micOff, cameraOff, bluetooth, ethernet, vpn, gps} = state;
     const icons = [];
     if (battery.present)
         icons.push([BATTERY_WIDTH(battery, !!powerSave), x => paintBattery(cr, x, centerY - BATTERY_H / 2, battery, !!powerSave)]);
@@ -383,6 +386,8 @@ export function fitSystemIcons(state, end, start = -Infinity, cr = null, centerY
     // adapter is in")
     if (ethernet?.connected)
         icons.push([LAN_W, x => paintIcon(cr, 'fa_network_wired', x, centerY - LAN_W / 2, LAN_W, Color.white)]);
+    if (gps?.inUse)
+        icons.push([GPS_W, x => paintIcon(cr, 'fa_location_arrow', x, centerY - GPS_W / 2, GPS_W, Color.white)]);
     // a device connected over Bluetooth (a car, headphones), as Android 12 on shows it: left of the mobile network,
     // or of Wi-Fi without one; nothing for Bluetooth that is only on
     if (bluetooth?.connected) {
@@ -412,10 +417,10 @@ export function fitSystemIcons(state, end, start = -Infinity, cr = null, centerY
 // UPower's energy rate), and a repaint is a texture across the whole bar converted on the CPU on its way to the GPU:
 // 15 ms of the shell's frame, wherever it lands in an animation
 function systemIconsKey(state) {
-    const {wifi, mobile, battery, powerSave, micOff, cameraOff, bluetooth, ethernet, vpn} = state;
+    const {wifi, mobile, battery, powerSave, micOff, cameraOff, bluetooth, ethernet, vpn, gps} = state;
     return [battery.present, battery.level, battery.plugged, !!powerSave, wifiShown(state), wifi.level, mobile.present,
         mobile.level, mobile.dataType, !!micOff, !!cameraOff, !!bluetooth?.connected, !!ethernet?.connected,
-        !!vpn?.connected].join();
+        !!vpn?.connected, !!gps?.inUse].join();
 }
 
 export const SystemIcons = GObject.registerClass(

@@ -292,7 +292,7 @@ function measure(text, desc, scale) {
 const BATTERY = {present: true, level: 76, plugged: true};
 const base = {battery: BATTERY, powerSave: false, wifi: {connected: false, level: 4},
     mobile: {present: true, level: 3, dataType: ''}, bluetooth: {connected: false}, micOff: false, cameraOff: false,
-    ethernet: {connected: false, default: false}, vpn: {connected: false}};
+    ethernet: {connected: false, default: false}, vpn: {connected: false}, gps: {inUse: false}};
 const LTE = {present: true, level: 3, dataType: 'LTE'};
 const scenarios = {
     'today-worst': {mobile: LTE, bluetooth: {connected: true}, micOff: true, cameraOff: true},
@@ -304,6 +304,10 @@ const scenarios = {
     'vpn-over-wifi': {wifi: {connected: true, level: 4}, bluetooth: {connected: true}, vpn: {connected: true}},
     'lan-no-gateway-wifi-vpn': {ethernet: {connected: true, default: false}, wifi: {connected: true, level: 4},
         bluetooth: {connected: true}, micOff: true, cameraOff: true, vpn: {connected: true}},
+    // an app using the position: alone beside the networks, and with all that can be on at once
+    'gps': {wifi: {connected: true, level: 4}, gps: {inUse: true}},
+    'gps-everything': {ethernet: {connected: true, default: false}, wifi: {connected: true, level: 4},
+        bluetooth: {connected: true}, micOff: true, cameraOff: true, vpn: {connected: true}, gps: {inUse: true}},
     // the battery: its cap, the charging bolt, the battery saver's plus on the charger and off it
     'on-battery': {battery: {...BATTERY, plugged: false}},
     'saver-charging': {powerSave: true},
@@ -432,7 +436,7 @@ for (const [barName, bar] of Object.entries(bars)) {
     }
 }
 // on the S10e and a tablet everything that can be on at once fits without a dot
-for (const name of ['today-worst', 'lan', 'lan-everything', 'vpn-over-mobile', 'vpn-over-wifi'])
+for (const name of ['today-worst', 'lan', 'lan-everything', 'vpn-over-mobile', 'vpn-over-wifi', 'gps', 'gps-everything'])
     check(!fitSystemIcons(full(scenarios[name]), 889, 889 - SYSTEM_SPAN).dot, `s10e ${name}: all shown`);
 check(!fitSystemIcons(full(tablet['tablet-wifi-lan-vpn']), 2486, 2486 - SYSTEM_SPAN).dot, 'tablet: all shown');
 // the order: LAN left of the mobile signal, the shield leftmost; Wi-Fi gone beside a LAN that is the default network
@@ -440,6 +444,11 @@ const order = st => fitSystemIcons(st, 889, 889 - SYSTEM_SPAN).shown.map(([w]) =
 const lanFirst = order(full({ethernet: {connected: true, default: true}, wifi: {connected: true, level: 4},
     vpn: {connected: true}}));
 check(lanFirst.length === 4, `LAN default on a phone: battery, signal, LAN, shield (${lanFirst.join(' ')})`);
+// the GPS arrow: there only while the position is in use, left of the networks and right of Bluetooth
+const withGps = order(full({wifi: {connected: true, level: 4}, bluetooth: {connected: true}, gps: {inUse: true}}));
+const noArrow = order(full({wifi: {connected: true, level: 4}, bluetooth: {connected: true}}));
+check(withGps.length === noArrow.length + 1 && withGps[3] === 32 && withGps[4] === 42,
+    `the GPS arrow between the networks and Bluetooth (${withGps.join(' ')} / ${noArrow.join(' ')})`);
 const noModem = order(full({mobile: {present: false}, ethernet: {connected: true, default: true},
     wifi: {connected: true, level: 4}}));
 check(noModem.length === 3, `LAN default without a modem: battery, Wi-Fi, LAN (${noModem.join(' ')})`);
