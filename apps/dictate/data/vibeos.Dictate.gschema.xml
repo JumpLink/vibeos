@@ -12,6 +12,18 @@
       <summary>Agent's language model</summary>
       <description>A server's address (https://…/v1: the VibeOS Agent gateway, an OpenAI-style API; the phone enrolls with its device id), or a GGUF file's path to answer on the phone itself. Empty, or a file that is not there: the first model in vibeos-dictate/brain under the user's data directory or the system's.</description>
     </key>
+    <key name="chat-provider" type="s">
+      <choices>
+        <choice value="vibeos"/>
+        <choice value="claude"/>
+        <choice value="openai"/>
+        <choice value="deepseek"/>
+        <choice value="zai"/>
+      </choices>
+      <default>'vibeos'</default>
+      <summary>Who Vibe chats with</summary>
+      <description>"Models" in Vibe's settings. vibeos: VibeOS's own model server (talk-brain). Any other: the user's own account with that company, with the API key and model chosen there; what Vibe reads on the phone to answer then goes to that company, and the phone's id is not sent.</description>
+    </key>
     <key name="talk-voice" type="s">
       <default>''</default>
       <summary>Agent's voice</summary>
@@ -160,6 +172,11 @@
       <default>false</default>
       <summary>Vibe Dev mode</summary>
       <description>"Vibe Dev mode" in Vibe's settings, shown where the developer tools (vibeos-devd) are installed. Off, Vibe does nothing with them and offers the model none of their tools. On, Vibe can be asked to make a new app for VibeOS, build it, run it and submit it to the VibeOS market, through vibeos-devd; a coding agent (Claude Code, Codex or another) can write the code. Building, running and submitting are proposed to the user and happen only when the user confirms them.</description>
+    </key>
+    <key name="dev-agent" type="s">
+      <default>''</default>
+      <summary>The coding agent Vibe uses</summary>
+      <description>"Coding agent" in Vibe's settings, under Models: the id of one of vibeos-devd's agents (claude-code, codex, …), used when the user does not name one. Empty: none chosen.</description>
     </key>
     <key name="first-run" type="b">
       <default>true</default>

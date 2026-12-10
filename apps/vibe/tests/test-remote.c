@@ -1,10 +1,16 @@
 /* test-remote: the model on a server (dictate-remote.c), the server stood in for on a thread of its own. A reply with
  * nothing in it is asked for once more; given nothing twice, the conversation keeps its turns' order (the chat
- * templates want user and assistant by turns), and the turn can be taken out of it as if never asked. */
+ * templates want user and assistant by turns), and the turn can be taken out of it as if never asked. With the
+ * user's own account (Claude, or an OpenAI-style one): their key goes to that company, the phone's id and secret
+ * never; Claude's tool loop sends its thinking back in the turn that made it, and not after. */
+#include <glib/gstdio.h>
 #include <string.h>
 #include <json-glib/json-glib.h>
 #include <libsoup/soup.h>
 
+#include "dictate-claude.h"
+#include "dictate-device.h"
+#include "dictate-provider.h"
 #include "dictate-remote.h"
 
 /* dictate-brain.c's, which needs llama.cpp: the server's errors are of its domain */
@@ -20,6 +26,10 @@ typedef struct {
   char *roles;     /* the last question's messages, by role: "system,user" */
   char *last;      /* and what its last one says */
   GString *tooled; /* each question's tools, in turn: "+" with some, "-" without */
+  char *headers;   /* a provider's last request: the headers that matter, "name=value;" */
+  char *body;      /* and its body */
+  guint claude;    /* the questions put to Claude */
+  gboolean refuse; /* the key is refused */
 } Server;
 
 static const char NOTHING[] = "data: {\"choices\":[{\"delta\":{}}]}\n\n"
@@ -66,6 +76,98 @@ on_chat (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTabl
   soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, answer, strlen (answer));
 }
 
+/* what a provider was sent, of the headers that could give something away */
+static void
+keep_request (Server *s, SoupServerMessage *msg)
+{
+  static const char *const names[] = { "Authorization", "x-api-key", "anthropic-version", "anthropic-beta",
+                                       "X-Vibeos-Device", NULL };
+  SoupMessageHeaders *h = soup_server_message_get_request_headers (msg);
+  SoupMessageBody *body = soup_server_message_get_request_body (msg);
+  GString *kept = g_string_new (NULL);
+
+  for (int i = 0; names[i]; i++)
+    if (soup_message_headers_get_one (h, names[i]))
+      g_string_append_printf (kept, "%s=%s;", names[i], soup_message_headers_get_one (h, names[i]));
+  g_free (s->headers);
+  s->headers = g_string_free (kept, FALSE);
+  g_free (s->body);
+  s->body = g_strndup (body->data, body->length);
+}
+
+#define EV(json) "data: " json "\n\n"
+/* a reply that thinks, then calls a tool, its input in pieces */
+static const char CLAUDE_CALL[] =
+  EV ("{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":12}}}")
+  EV ("{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}")
+  EV ("{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"SIG123\"}}")
+  EV ("{\"type\":\"content_block_stop\",\"index\":0}")
+  EV ("{\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"place_call\",\"input\":{}}}")
+  EV ("{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"who\\\":\"}}")
+  EV ("{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\"Kim\\\"}\"}}")
+  EV ("{\"type\":\"content_block_stop\",\"index\":1}")
+  EV ("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":9}}")
+  EV ("{\"type\":\"message_stop\"}");
+static const char CLAUDE_SAYS[] =
+  EV ("{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":20}}}")
+  EV ("{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}")
+  EV ("{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Calling \"}}")
+  EV ("{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Kim.\"}}")
+  EV ("{\"type\":\"content_block_stop\",\"index\":0}")
+  EV ("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":4}}")
+  EV ("{\"type\":\"message_stop\"}");
+
+static void
+on_claude (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTable *query, gpointer data)
+{
+  Server *s = data;
+  const char *answer;
+
+  g_mutex_lock (&s->lock);
+  keep_request (s, msg);
+  answer = s->claude++ == 0 ? CLAUDE_CALL : CLAUDE_SAYS;
+  if (s->refuse)
+    soup_server_message_set_status (msg, 401, NULL);
+  else
+    {
+      soup_server_message_set_status (msg, 200, NULL);
+      soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, answer, strlen (answer));
+    }
+  g_mutex_unlock (&s->lock);
+}
+
+static void
+on_openai (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTable *query, gpointer data)
+{
+  Server *s = data;
+
+  g_mutex_lock (&s->lock);
+  keep_request (s, msg);
+  g_mutex_unlock (&s->lock);
+  soup_server_message_set_status (msg, 200, NULL);
+  soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, ASKED, strlen (ASKED));
+}
+
+static void
+on_models_list (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTable *query, gpointer data)
+{
+  static const char LIST[] = "{\"data\":[{\"id\":\"some-model\"},{\"id\":\"text-embedding-1\"},{\"id\":\"tts-1\"},"
+                             "{\"id\":\"other-model\"}]}";
+  Server *s = data;
+  const char *key = soup_message_headers_get_one (soup_server_message_get_request_headers (msg), "Authorization");
+
+  g_mutex_lock (&s->lock);
+  keep_request (s, msg);
+  g_mutex_unlock (&s->lock);
+  if (g_strcmp0 (key, "Bearer sk-open-9"))
+    {
+      soup_server_message_set_status (msg, 401, NULL);
+      return;
+    }
+  soup_server_message_set_status (msg, 200, NULL);
+  soup_server_message_set_response (msg, "application/json", SOUP_MEMORY_STATIC, LIST, strlen (LIST));
+}
+
 static gpointer
 server_thread (gpointer data)
 {
@@ -78,6 +180,9 @@ server_thread (gpointer data)
   server = soup_server_new (NULL, NULL);
   soup_server_add_handler (server, "/v1/models", on_models, s, NULL);
   soup_server_add_handler (server, "/v1/chat/completions", on_chat, s, NULL);
+  soup_server_add_handler (server, "/claude/v1/messages", on_claude, s, NULL);
+  soup_server_add_handler (server, "/openai/v1/chat/completions", on_openai, s, NULL);
+  soup_server_add_handler (server, "/openai/v1/models", on_models_list, s, NULL);
   g_assert_true (soup_server_listen_local (server, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, NULL));
   uris = soup_server_get_uris (server);
   g_mutex_lock (&s->lock);
@@ -116,6 +221,8 @@ server_stop (Server *s, GThread *thread)
   g_main_loop_unref (s->loop);
   g_free (s->roles);
   g_free (s->last);
+  g_free (s->headers);
+  g_free (s->body);
   g_string_free (s->tooled, TRUE);
   g_mutex_clear (&s->lock);
   g_cond_clear (&s->ready);
@@ -209,6 +316,180 @@ test_forget_unanswered (void)
   server_stop (&s, thread);
 }
 
+static void
+assert_has (const char *text, const char *part)
+{
+  if (!strstr (text, part))
+    g_error ("no \"%s\" in: %s", part, text);
+}
+
+static void
+assert_lacks (const char *text, const char *part)
+{
+  if (strstr (text, part))
+    g_error ("\"%s\" in: %s", part, text);
+}
+
+/* nothing that names this phone */
+static void
+assert_anonymous (Server *s)
+{
+  assert_lacks (s->headers, "X-Vibeos-Device");
+  assert_lacks (s->headers, dictate_device_secret ());
+  assert_lacks (s->headers, dictate_device_id ());
+  assert_lacks (s->body, dictate_device_secret ());
+  assert_lacks (s->body, dictate_device_id ());
+}
+
+static void
+test_claude (void)
+{
+  Server s = { 0 };
+  GThread *thread = server_start (&s, 0);
+  g_autofree char *url = g_strdup_printf ("http://127.0.0.1:%u/claude/v1", s.port);
+  const DictateProvider *claude = dictate_provider_by_id ("claude");
+  g_autoptr (GPtrArray) calls = NULL, none = NULL, more = NULL, refused = NULL;
+  g_autoptr (GError) error = NULL;
+  g_autofree char *first = NULL, *said = NULL, *next = NULL;
+  DictateRemote *remote;
+  DictateBrainCall *call;
+
+  g_setenv ("VIBE_CLAUDE_URL", url, TRUE);
+  g_assert_true (dictate_provider_for_url (url) == claude);
+  g_assert_false (dictate_provider_ready (claude));
+  g_assert_true (dictate_provider_set_key (claude, "sk-test-123", &error));
+  g_assert_no_error (error);
+  g_assert_true (dictate_provider_ready (claude));       /* Claude has a model before one is chosen */
+
+  remote = dictate_remote_new (url);
+  dictate_remote_reset (remote, "You are a test.");
+  first = dictate_remote_step (remote, "Call Kim.", TOOLS, NULL, NULL, &calls, NULL, &error);
+  g_assert_no_error (error);
+  g_assert_cmpuint (calls->len, ==, 1);
+  call = calls->pdata[0];
+  g_assert_cmpstr (call->id, ==, "toolu_1");
+  g_assert_cmpstr (call->name, ==, "place_call");
+  g_assert_cmpstr (call->arguments, ==, "{\"who\":\"Kim\"}");
+  assert_has (s.headers, "x-api-key=sk-test-123;");
+  assert_has (s.headers, "anthropic-version=" DICTATE_CLAUDE_VERSION ";");
+  assert_has (s.headers, "anthropic-beta=server-side-fallback-2026-07-01;");
+  assert_lacks (s.headers, "Authorization");
+  assert_anonymous (&s);
+  assert_has (s.body, "\"model\":\"claude-opus-5-5\"");
+  assert_has (s.body, "\"system\":\"You are a test.\"");
+  assert_has (s.body, "\"input_schema\"");
+  assert_lacks (s.body, "temperature");
+  assert_lacks (s.body, "\"role\":\"system\"");
+
+  /* the tool's result: the thinking goes back with the call it came with */
+  dictate_remote_add_result (remote, "toolu_1", "{\"ok\":true}");
+  said = dictate_remote_step (remote, NULL, TOOLS, NULL, NULL, &none, NULL, &error);
+  g_assert_no_error (error);
+  g_assert_cmpstr (said, ==, "Calling Kim.");
+  assert_has (s.body, "\"type\":\"thinking\"");
+  assert_has (s.body, "SIG123");
+  assert_has (s.body, "\"type\":\"tool_use\"");
+  assert_has (s.body, "\"type\":\"tool_result\",\"tool_use_id\":\"toolu_1\"");
+  assert_anonymous (&s);
+
+  /* a new question: that turn goes as its call and words, without its thinking */
+  next = dictate_remote_step (remote, "Thanks.", TOOLS, NULL, NULL, &more, NULL, &error);
+  g_assert_no_error (error);
+  assert_lacks (s.body, "SIG123");
+  assert_lacks (s.body, "\"type\":\"thinking\"");
+  assert_has (s.body, "\"type\":\"tool_use\"");
+  assert_has (s.body, "Calling Kim.");
+
+  /* a refused key is said so, and nothing enrolls */
+  s.refuse = TRUE;
+  g_assert_null (dictate_remote_step (remote, "Again.", NULL, NULL, NULL, &refused, NULL, &error));
+  g_assert_error (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_USER);
+  assert_has (error->message, "did not accept your key");
+
+  dictate_remote_free (remote);
+  g_assert_true (dictate_provider_set_key (claude, NULL, NULL));
+  g_assert_false (dictate_provider_ready (claude));
+  g_unsetenv ("VIBE_CLAUDE_URL");
+  server_stop (&s, thread);
+}
+
+static void
+test_openai (void)
+{
+  Server s = { 0 };
+  GThread *thread = server_start (&s, 0);
+  g_autofree char *url = g_strdup_printf ("http://127.0.0.1:%u/openai/v1", s.port);
+  const DictateProvider *openai = dictate_provider_by_id ("openai");
+  g_autoptr (GError) error = NULL;
+  g_autoptr (GPtrArray) calls = NULL;
+  g_autofree char *reply = NULL;
+  DictateRemote *remote;
+
+  g_setenv ("VIBE_OPENAI_URL", url, TRUE);
+  remote = dictate_remote_new (url);
+  dictate_remote_reset (remote, "You are a test.");
+  /* no key, no model: said so, and nothing is sent */
+  g_assert_null (dictate_remote_step (remote, "Hello.", NULL, NULL, NULL, &calls, NULL, &error));
+  g_assert_error (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_USER);
+  g_assert_null (s.body);
+  g_clear_error (&error);
+
+  g_assert_true (dictate_provider_set_key (openai, "  sk-open-9 \n", &error));
+  g_assert_true (dictate_provider_set_model (openai, "some-model", &error));
+  reply = ask (remote, "Hello.");
+  g_assert_cmpstr (reply, ==, "Who would you like to call?");
+  assert_has (s.headers, "Authorization=Bearer sk-open-9;");
+  assert_anonymous (&s);
+  assert_has (s.body, "\"model\":\"some-model\"");
+  assert_has (s.body, "max_completion_tokens");
+  assert_lacks (s.body, "temperature");
+  dictate_remote_free (remote);
+
+  /* the account's chat models; a wrong key is said so */
+  {
+    g_auto (GStrv) models = dictate_remote_list_models (openai, NULL, &error);
+    g_autofree char *joined = NULL;
+
+    g_assert_no_error (error);
+    joined = g_strjoinv (",", models);
+    g_assert_cmpstr (joined, ==, "some-model,other-model");
+    assert_anonymous (&s);
+    g_assert_true (dictate_provider_set_key (openai, "sk-wrong", NULL));
+    g_assert_null (dictate_remote_list_models (openai, NULL, &error));
+    g_assert_error (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_USER);
+    g_clear_error (&error);
+  }
+  g_unsetenv ("VIBE_OPENAI_URL");
+  server_stop (&s, thread);
+}
+
+/* what is kept: only one line, only for its own provider, readable by the user alone */
+static void
+test_provider_files (void)
+{
+  const DictateProvider *deepseek = dictate_provider_by_id ("deepseek");
+  g_autofree char *path = g_build_filename (g_get_user_data_dir (), "vibeos-dictate", "providers", "deepseek.key", NULL);
+  g_autofree char *key = NULL;
+  g_autoptr (GError) error = NULL;
+  GStatBuf st;
+
+  g_assert_null (dictate_provider_by_id ("vibeos"));
+  g_assert_null (dictate_provider_for_url ("https://vibeos.top:8443/v1"));
+  g_assert_null (dictate_provider_for_url ("https://api.openai.com.example.org/v1"));
+  g_assert_false (dictate_provider_set_key (deepseek, "two\nlines", &error));
+  g_clear_error (&error);
+  g_assert_false (dictate_provider_set_key (deepseek, "a key with spaces", &error));
+  g_clear_error (&error);
+  g_assert_true (dictate_provider_set_key (deepseek, "abc123", &error));
+  g_assert_cmpint (g_stat (path, &st), ==, 0);
+  g_assert_cmpint (st.st_mode & 0777, ==, 0600);
+  key = dictate_provider_key (deepseek);
+  g_assert_cmpstr (key, ==, "abc123");
+  g_assert_false (dictate_provider_ready (deepseek));      /* no model chosen yet */
+  g_assert_true (dictate_provider_set_key (deepseek, "", &error));
+  g_assert_null (dictate_provider_key (deepseek));
+}
+
 int
 main (int argc, char **argv)
 {
@@ -217,5 +498,8 @@ main (int argc, char **argv)
   g_test_add_func ("/remote/empty-twice", test_empty_twice);
   g_test_add_func ("/remote/empty-once", test_empty_once);
   g_test_add_func ("/remote/forget-unanswered", test_forget_unanswered);
+  g_test_add_func ("/remote/claude", test_claude);
+  g_test_add_func ("/remote/openai", test_openai);
+  g_test_add_func ("/remote/provider-files", test_provider_files);
   return g_test_run ();
 }

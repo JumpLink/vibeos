@@ -1,6 +1,7 @@
 /* dictate-settings: Vibe's Settings page, from "Settings" in the conversation's bar, over the conversation.
  *
- * Rows on cards, as the other VibeOS settings pages: the language listened in and spoken, the replies spoken or only
+ * Rows on cards, as the other VibeOS settings pages: Models, whose model Vibe chats with and which coding agent it
+ * uses (dictate-llm-page.h); the language listened in and spoken, the replies spoken or only
  * written, how fast and how much Vibe says, listening again after a reply; Voice match (dictate-voicematch-page.h);
  * calls, private mode and quiet hours; what Vibe can use, a switch each for the areas it has tools for
  * (dictate-access.h); the conversation kept, and clearing it; the languages, each with what is on the phone of it:
@@ -9,6 +10,7 @@
 #pragma once
 
 #include "dictate-talk.h"
+#include "dictate-tools.h"
 
 #include <gtk/gtk.h>
 #include <vibeos.h>
@@ -31,6 +33,8 @@ typedef struct {
   void (*clear_conversation) (gpointer data);
   /* About Vibe */
   void (*about) (gpointer data);
+  /* back to the conversation with a card on it: a coding agent's install or sign-in, from Models */
+  void (*show_card) (DictateAction *action, gpointer data);
   gpointer data;
 } DictateSettingsHooks;
 

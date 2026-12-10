@@ -49,7 +49,8 @@ download = static_library('download', dictate / 'src/dictate-download.c', dictat
                           dependencies: [dependency('gtk4', version: '>= 4.14'), dependency('vibeos-1')]
                                         + download_deps)
 
-brain_sources = ['src/dictate-brain.c', 'src/dictate-remote.c', 'src/dictate-device.c', 'src/dictate-debuglog.c']
+brain_sources = ['src/dictate-brain.c', 'src/dictate-remote.c', 'src/dictate-device.c', 'src/dictate-debuglog.c',
+                 'src/dictate-claude.c', 'src/dictate-provider.c']
 # what the model can use on the phone (dictate-tools.h): Contacts and Calendar through EDS, the call log and the
 # messages from their apps' SQLite stores, the calls from the Phone's call service, the app projects through
 # vibeos-devd (Vibe Dev mode); and the fixed grammar that runs them when the model cannot be reached
@@ -83,7 +84,7 @@ resources = gnome.compile_resources('vibe-resources', 'src/vibe.gresource.xml',
 vibe_sources = ['src/dictate-stage.c', 'src/dictate-orb.c', 'src/dictate-history.c', 'src/dictate-owner.c',
                 'src/dictate-l10n.c', 'src/dictate-enroll.c', 'src/dictate-voicematch-page.c',
                 'src/dictate-debuglog-page.c', 'src/dictate-onboarding.c', 'src/dictate-confirm-page.c',
-                'src/dictate-settings.c']
+                'src/dictate-settings.c', 'src/dictate-llm-page.c']
 
 vibeos_vibe = executable('vibeos-vibe', 'src/vibe-main.c', 'src/vibe-window.c', dictate / 'src/dictate-env.c',
                          'src/dictate-talk.c', 'src/dictate-voicematch.c', 'src/dictate-fbank.c',
@@ -209,6 +210,7 @@ test('debuglog', executable('test-debuglog', 'tests/test-debuglog.c', brain_sour
 
 # the model on a server, stood in for: a reply with nothing in it asked for again, and the conversation's turns in order
 test('remote', executable('test-remote', 'tests/test-remote.c', 'src/dictate-remote.c', 'src/dictate-device.c',
+                          'src/dictate-claude.c', 'src/dictate-provider.c',
                           'src/dictate-debuglog.c', include_directories: inc, c_args: args,
                           dependencies: [dependency('glib-2.0'), dependency('gio-2.0')] + remote_deps))
 

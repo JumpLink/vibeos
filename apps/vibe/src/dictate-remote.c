@@ -8,6 +8,8 @@
  * choices[0].delta.tool_calls, each by its index, its id and name first and its arguments in pieces. The calls
  * stay in the conversation as the assistant's message, and each one's result follows as a "tool" message. */
 #include "dictate-remote.h"
+#include "dictate-claude.h"
+#include "dictate-provider.h"
 #include "dictate-debuglog.h"
 #include "dictate-device.h"
 
@@ -28,6 +30,8 @@ struct _DictateRemote {
   SoupSession *session;
   GPtrArray *messages;          /* JsonNode *, {role, content} */
   gboolean enrolled;            /* this run */
+  /* the user's own account with a model's company, or NULL: VibeOS's server, which knows the phone */
+  const DictateProvider *provider;
   gboolean again;               /* a step asked once more (dictate_remote_step ()) */
   int read, written;
   double read_ms, first_ms, total_ms;
@@ -52,6 +56,7 @@ dictate_remote_new (const char *address)
   root = g_str_has_suffix (self->base, "/v1") ? g_strndup (self->base, strlen (self->base) - 3)
                                                : g_strdup (self->base);
   self->enroll = g_strconcat (root, "/agent/enroll", NULL);
+  self->provider = dictate_provider_for_url (self->base);
   self->session = soup_session_new_with_options ("timeout", TIMEOUT_S, "idle-timeout", 120,
                                                  "user-agent", "vibeos-agent/1.0 ", NULL);
   self->messages = g_ptr_array_new_with_free_func ((GDestroyNotify) json_node_unref);
@@ -234,10 +239,35 @@ request (DictateRemote *self, const char *method, const char *url, GBytes *json)
 {
   SoupMessage *msg = soup_message_new (method, url);
   SoupMessageHeaders *headers = soup_message_get_request_headers (msg);
-  g_autofree char *bearer = g_strconcat ("Bearer ", dictate_device_secret (), NULL);
 
-  soup_message_headers_replace (headers, "X-Vibeos-Device", dictate_device_id ());
-  soup_message_headers_replace (headers, "Authorization", bearer);
+  if (self->provider)
+    {
+      /* the user's key, to its own company; never the phone's id or secret */
+      g_autofree char *key = dictate_provider_key (self->provider);
+
+      if (self->provider->api == DICTATE_API_CLAUDE)
+        {
+          soup_message_headers_replace (headers, "x-api-key", key ? key : "");
+          soup_message_headers_replace (headers, "anthropic-version", DICTATE_CLAUDE_VERSION);
+          if (dictate_claude_has_fallbacks (self->model))
+            soup_message_headers_replace (headers, "anthropic-beta", "server-side-fallback-2026-07-01");
+        }
+      else
+        {
+          g_autofree char *bearer = g_strconcat ("Bearer ", key ? key : "", NULL);
+
+          soup_message_headers_replace (headers, "Authorization", bearer);
+        }
+      /* a redirect would carry the key to wherever it points */
+      soup_message_add_flags (msg, SOUP_MESSAGE_NO_REDIRECT);
+    }
+  else
+    {
+      g_autofree char *bearer = g_strconcat ("Bearer ", dictate_device_secret (), NULL);
+
+      soup_message_headers_replace (headers, "X-Vibeos-Device", dictate_device_id ());
+      soup_message_headers_replace (headers, "Authorization", bearer);
+    }
   soup_message_headers_replace (headers, "Accept", "application/json");
   if (json)
     soup_message_set_request_body_from_bytes (msg, "application/json", json);
@@ -386,6 +416,22 @@ call (DictateRemote *self, SoupMessage **msg, const char *method, const char *ur
         return in;
       g_input_stream_close (in, NULL, NULL);
       g_object_unref (in);
+      if (self->provider && (status == SOUP_STATUS_UNAUTHORIZED || status == SOUP_STATUS_FORBIDDEN))
+        {
+          g_autofree char *refused = g_strdup_printf (_("%s did not accept your key. Check it in Vibe's settings, "
+                                                        "under Models."), self->provider->name);
+          user_error (error, refused);
+          return NULL;
+        }
+      if (self->provider && (status == SOUP_STATUS_NOT_FOUND || status == SOUP_STATUS_BAD_REQUEST
+                             || status == SOUP_STATUS_PAYMENT_REQUIRED))
+        {
+          g_autofree char *refused = g_strdup_printf (_("%s did not take the question (error %u). Check the model "
+                                                        "and your account in Vibe's settings, under Models."),
+                                                      self->provider->name, status);
+          user_error (error, refused);
+          return NULL;
+        }
       if (status == SOUP_STATUS_UNAUTHORIZED && attempt == 0)
         {
           g_clear_object (msg);
@@ -424,16 +470,89 @@ call (DictateRemote *self, SoupMessage **msg, const char *method, const char *ur
 }
 
 /* the server's model, the first it lists */
+/* not a model to chat with, by its name: an account lists every kind it has */
+static gboolean
+other_kind (const char *id)
+{
+  static const char *const parts[] = { "embedding", "tts", "whisper", "audio", "realtime", "image", "moderation",
+                                       "transcribe", "dall-e", "davinci", "babbage", "sora", NULL };
+
+  for (int i = 0; parts[i]; i++)
+    if (strstr (id, parts[i]))
+      return TRUE;
+  return FALSE;
+}
+
+GStrv
+dictate_remote_list_models (const DictateProvider *provider, GCancellable *cancellable, GError **error)
+{
+  DictateRemote *self = dictate_remote_new (dictate_provider_url (provider));
+  g_autofree char *url = g_strconcat (self->base, "/models",
+                                      provider->api == DICTATE_API_CLAUDE ? "?limit=100" : "", NULL);
+  g_autoptr (SoupMessage) msg = NULL;
+  g_autoptr (JsonParser) parser = json_parser_new ();
+  g_autoptr (GStrvBuilder) ids = g_strv_builder_new ();
+  g_autoptr (GInputStream) in = call (self, &msg, "GET", url, NULL, cancellable, error);
+  GStrv list = NULL;
+  JsonNode *root, *data;
+
+  if (!in || !json_parser_load_from_stream (parser, in, cancellable, error))
+    goto out;
+  root = json_parser_get_root (parser);
+  data = root && JSON_NODE_HOLDS_OBJECT (root) ? json_object_get_member (json_node_get_object (root), "data") : NULL;
+  if (data && JSON_NODE_HOLDS_ARRAY (data))
+    {
+      JsonArray *all = json_node_get_array (data);
+
+      for (guint i = 0; i < json_array_get_length (all); i++)
+        {
+          JsonNode *one = json_array_get_element (all, i);
+          const char *id = JSON_NODE_HOLDS_OBJECT (one)
+                           ? json_object_get_string_member_with_default (json_node_get_object (one), "id", NULL) : NULL;
+
+          if (id && *id && !other_kind (id))
+            g_strv_builder_add (ids, id);
+        }
+    }
+  list = g_strv_builder_end (ids);
+  if (!list[0])
+    {
+      g_clear_pointer (&list, g_strfreev);
+      user_error (error, _("That account has no model to chat with."));
+    }
+out:
+  g_clear_object (&in);
+  dictate_remote_free (self);
+  return list;
+}
+
 static gboolean
 find_model (DictateRemote *self, GCancellable *cancellable, GError **error)
 {
   g_autofree char *url = g_strconcat (self->base, "/models", NULL);
   g_autoptr (SoupMessage) msg = NULL;
-  g_autoptr (GInputStream) in = call (self, &msg, "GET", url, NULL, cancellable, error);
+  g_autoptr (GInputStream) in = NULL;
   g_autoptr (JsonParser) parser = json_parser_new ();
   JsonObject *root;
   JsonArray *data;
 
+  /* with the user's own account, the model is the one chosen in the settings */
+  if (self->provider)
+    {
+      g_autofree char *key = dictate_provider_key (self->provider);
+
+      self->model = dictate_provider_model (self->provider);
+      if (key && self->model)
+        return TRUE;
+      g_clear_pointer (&self->model, g_free);
+      {
+        g_autofree char *missing = g_strdup_printf (_("%s needs a key and a model: add them in Vibe's settings, "
+                                                      "under Models."), self->provider->name);
+        user_error (error, missing);
+      }
+      return FALSE;
+    }
+  in = call (self, &msg, "GET", url, NULL, cancellable, error);
   if (!in)
     return FALSE;
   if (!json_parser_load_from_stream (parser, in, cancellable, error))
@@ -457,6 +576,9 @@ dictate_remote_warm (DictateRemote *self)
 {
   g_autoptr (GError) error = NULL;
 
+  /* nothing to prepare with the user's own account: no enrolling, and the model is chosen already */
+  if (self->provider)
+    return;
   if (!self->model && !find_model (self, NULL, &error))
     g_message ("agent: not ready yet: %s", error->message);
 }
@@ -479,10 +601,19 @@ chat_body (DictateRemote *self, JsonNode *tools)
   json_builder_set_member_name (b, "include_usage");
   json_builder_add_boolean_value (b, TRUE);
   json_builder_end_object (b);
-  json_builder_set_member_name (b, "max_tokens");
-  json_builder_add_int_value (b, REPLY_MAX);
-  json_builder_set_member_name (b, "temperature");
-  json_builder_add_double_value (b, tools ? 0.3 : 0.7);
+  /* OpenAI's newer models take the limit under another name, and no temperature */
+  if (self->provider && !g_strcmp0 (self->provider->id, "openai"))
+    {
+      json_builder_set_member_name (b, "max_completion_tokens");
+      json_builder_add_int_value (b, REPLY_MAX * 4);
+    }
+  else
+    {
+      json_builder_set_member_name (b, "max_tokens");
+      json_builder_add_int_value (b, REPLY_MAX);
+      json_builder_set_member_name (b, "temperature");
+      json_builder_add_double_value (b, tools ? 0.3 : 0.7);
+    }
   if (tools)
     {
       json_builder_set_member_name (b, "tools");
@@ -589,7 +720,9 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
   g_autoptr (GPtrArray) calls = g_ptr_array_new_with_free_func ((GDestroyNotify) dictate_brain_call_free);
   g_autoptr (JsonNode) tool_list = tools ? json_from_string (tools, NULL) : NULL;
   gint64 t0 = g_get_monotonic_time ();
-  g_autofree char *url = g_strconcat (self->base, "/chat/completions", NULL);
+  gboolean claude = self->provider && self->provider->api == DICTATE_API_CLAUDE;
+  g_autofree char *url = g_strconcat (self->base, claude ? "/messages" : "/chat/completions", NULL);
+  g_autoptr (DictateClaude) answer = claude ? dictate_claude_new () : NULL;
   g_autoptr (SoupMessage) msg = NULL;
   g_autoptr (GInputStream) in = NULL;
   g_autoptr (GDataInputStream) lines = NULL;
@@ -611,7 +744,9 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
       add_message (self, "user", text);
       keep_newest (self, DICTATE_REMOTE_HISTORY);
     }
-  body = chat_body (self, tool_list && JSON_NODE_HOLDS_ARRAY (tool_list) ? tool_list : NULL);
+  body = claude ? dictate_claude_body (self->model, self->messages,
+                                       tool_list && JSON_NODE_HOLDS_ARRAY (tool_list) ? tool_list : NULL)
+                : chat_body (self, tool_list && JSON_NODE_HOLDS_ARRAY (tool_list) ? tool_list : NULL);
   if (dictate_debuglog_active ())
     {
       gsize length;
@@ -660,6 +795,34 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
       if (g_str_equal (g_strstrip (line + 5), "[DONE]"))
         break;
       events++;
+      if (claude)
+        {
+          g_autoptr (GError) refused = NULL;
+
+          part = dictate_claude_event (answer, line + 5, &refused);
+          if (!part)
+            {
+              if (refused && reply->len == 0)
+                {
+                  g_message ("agent: %s", refused->message);
+                  g_set_error_literal (error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_OFFLINE,
+                                       _("The assistant is not working right now. Try again later."));
+                  if (text)
+                    g_ptr_array_remove_index (self->messages, self->messages->len - 1);
+                  return NULL;
+                }
+              break;
+            }
+          if (!*part)
+            continue;
+          pieces++;
+          if (self->first_ms < 0)
+            self->first_ms = (g_get_monotonic_time () - t0) / 1000.0;
+          g_string_append (reply, part);
+          if (piece && !piece (part, data))
+            break;
+          continue;
+        }
       call_events += strstr (line, "\"tool_calls\"") != NULL;
       /* thinking with some text in it: a key with null in it is in every event of some servers */
       thought_events += (strstr (line, "\"reasoning_content\":\"") && !strstr (line, "\"reasoning_content\":\"\""))
@@ -683,6 +846,22 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
         break;
     }
   g_input_stream_close (G_INPUT_STREAM (lines), NULL, NULL);
+  if (claude)
+    {
+      dictate_claude_calls (answer, calls);
+      dictate_claude_tokens (answer, &prompt_tokens, &completion_tokens);
+      usage = prompt_tokens > 0;
+      finish = !g_strcmp0 (dictate_claude_stop (answer), "tool_use") ? "tool_calls" : "stop";
+      /* a safety check declined it, and no fallback model answered: say so rather than nothing */
+      if (!g_strcmp0 (dictate_claude_stop (answer), "refusal") && reply->len == 0)
+        {
+          const char *declined = _("I can't help with that one.");
+
+          g_string_append (reply, declined);
+          if (piece)
+            piece (declined, data);
+        }
+    }
   self->read = usage ? prompt_tokens : 0;
   self->written = usage ? completion_tokens : pieces;
   self->total_ms = (g_get_monotonic_time () - t0) / 1000.0;
@@ -724,7 +903,13 @@ dictate_remote_step (DictateRemote *self, const char *text, const char *tools, D
         }
     }
   if (calls->len)
-    add_calls (self, reply->str, calls);
+    {
+      add_calls (self, reply->str, calls);
+      /* Claude's reasoning goes back with these calls' results (dictate-claude.h) */
+      if (claude)
+        json_object_set_member (json_node_get_object (self->messages->pdata[self->messages->len - 1]),
+                                DICTATE_CLAUDE_CONTENT, dictate_claude_content (answer));
+    }
   else
     add_message (self, "assistant", reply->str);
   *calls_out = g_steal_pointer (&calls);

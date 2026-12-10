@@ -2901,6 +2901,16 @@ settings_about (gpointer data)
   vibeos_about_present (self->window, &agent_about);
 }
 
+/* a card from Settings' Models page: the conversation again, with it */
+static void
+settings_show_card (DictateAction *action, gpointer data)
+{
+  Window *self = data;
+
+  vibeos_page_stack_pop_to_root (VIBEOS_PAGE_STACK (self->pages));
+  dictate_talk_propose_next (self->talk, action);
+}
+
 static void
 open_settings (gpointer data)
 {
@@ -2909,7 +2919,7 @@ open_settings (gpointer data)
     .settings = self->settings, .talk = self->talk, .language = settings_language,
     .choose_language = settings_choose_language, .back = settings_back,
     .pages = VIBEOS_PAGE_STACK (self->pages), .has_conversation = vibe_has_conversation,
-    .clear_conversation = vibe_ask_clear, .about = settings_about, .data = self,
+    .clear_conversation = vibe_ask_clear, .about = settings_about, .show_card = settings_show_card, .data = self,
   };
 
   if (vibeos_page_stack_get_depth (VIBEOS_PAGE_STACK (self->pages)) > 1)

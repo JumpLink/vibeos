@@ -3,9 +3,11 @@
 #include "dictate-access.h"
 #include "dictate-download.h"
 #include "dictate-download-dialog.h"
+#include "dictate-llm-page.h"
 #include "dictate-confirm-page.h"
 #include "dictate-debuglog-page.h"
 #include "dictate-models.h"
+#include "dictate-provider.h"
 #include "dictate-tools.h"
 #include "dictate-voice.h"
 #include "dictate-voicematch-page.h"
@@ -17,6 +19,7 @@
 typedef struct {
   DictateSettingsHooks hooks;
   GtkWidget *window;
+  GtkWidget *models, *privacy;  /* the Models row, and the note on where what Vibe reads goes */
   GtkWidget *page, *language, *rate, *gender, *verbosity, *quiet, *voice, *confirm, *clear, *viewer;
   GPtrArray *languages;         /* their rows, in dictate_languages' order */
   /* Vibe Dev mode's row and switch (where vibeos-devd is installed), and devd's texts for it: what turning it on
@@ -45,6 +48,37 @@ page_free (gpointer data)
   g_clear_object (&p->hooks.talk);
   g_ptr_array_unref (p->languages);
   g_free (p);
+}
+
+/* the Models row, and where what Vibe reads goes: it depends on whose model answers */
+static void
+show_models (Page *p)
+{
+  g_autofree char *chosen = g_settings_get_string (p->hooks.settings, "chat-provider");
+  const DictateProvider *provider = dictate_provider_by_id (chosen);
+  g_autofree char *summary = dictate_llm_summary (p->hooks.settings);
+
+  vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->models), summary);
+  if (provider)
+    {
+      /* TRANSLATORS: %s is a company: Anthropic */
+      g_autofree char *title = g_strdup_printf (_("To %s"), provider->company);
+      g_autofree char *where = g_strdup_printf (_("What Vibe reads on the phone to answer goes to %s, under your own "
+                                                  "account. Web searches go through VibeOS's server, and for the "
+                                                  "weather, the town's rough position goes to Open-Meteo, as from "
+                                                  "the Weather app"), provider->company);
+
+      vibeos_list_row_set_title (VIBEOS_LIST_ROW (p->privacy), title);
+      vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->privacy), where);
+    }
+  else
+    {
+      vibeos_list_row_set_title (VIBEOS_LIST_ROW (p->privacy), _("Only to VibeOS"));
+      vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->privacy),
+                                   _("What Vibe reads on the phone goes only to VibeOS's own model server, never to "
+                                     "anyone else. For the weather, the town's rough position goes to Open-Meteo, as "
+                                     "from the Weather app"));
+    }
 }
 
 static void
@@ -101,6 +135,7 @@ refresh (Page *p)
     vibeos_list_row_set_summary (VIBEOS_LIST_ROW (p->confirm), confirm);
   }
   vibeos_list_row_set_activatable (VIBEOS_LIST_ROW (p->clear), p->hooks.has_conversation (p->hooks.data));
+  show_models (p);
 }
 
 void
@@ -422,6 +457,8 @@ on_setting_changed (GSettings *settings, const char *key, Page *p)
     show_choices (p);
   else if (g_str_equal (key, DICTATE_DEV_MODE))
     dev_show (p);
+  else if (g_str_equal (key, "chat-provider"))
+    show_models (p);
 }
 
 static void
@@ -657,6 +694,14 @@ on_language_row (VibeosListRow *row, Page *p)
 }
 
 static void
+on_models (VibeosListRow *row, Page *p)
+{
+  vibeos_page_stack_push (p->hooks.pages,
+                          dictate_llm_page_new (p->window, p->hooks.pages, p->hooks.settings, p->hooks.show_card,
+                                                p->hooks.data));
+}
+
+static void
 on_voice (VibeosListRow *row, Page *p)
 {
   vibeos_page_stack_push (p->hooks.pages,
@@ -739,6 +784,12 @@ dictate_settings_page_new (GtkWidget *window, const DictateSettingsHooks *hooks)
   g_signal_connect (bar, "back", G_CALLBACK (on_back), p);
   gtk_box_append (GTK_BOX (p->page), bar);
 
+  /* who answers, and who writes the apps */
+  p->models = vibeos_list_row_new (_("Models"), NULL);
+  vibeos_list_row_set_chevron (VIBEOS_LIST_ROW (p->models));
+  g_signal_connect (p->models, "clicked", G_CALLBACK (on_models), p);
+  vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->models);
+
   /* how Vibe talks */
   p->language = vibeos_list_row_new (_("Language"), _("What Vibe hears and speaks"));
   g_signal_connect (p->language, "clicked", G_CALLBACK (on_language), p);
@@ -788,12 +839,9 @@ dictate_settings_page_new (GtkWidget *window, const DictateSettingsHooks *hooks)
   vibeos_card_list_add_group (VIBEOS_CARD_LIST (cards), _("What Vibe can use"));
   {
     /* where what it reads goes, before the switches */
-    GtkWidget *note = vibeos_list_row_new (_("Only to VibeOS"),
-                                           _("What Vibe reads on the phone goes only to VibeOS's own model server, "
-                                             "never to anyone else. For the weather, the town's rough position goes "
-                                             "to Open-Meteo, as from the Weather app"));
-    gtk_widget_set_can_target (note, FALSE);
-    vibeos_card_list_append (VIBEOS_CARD_LIST (cards), note);
+    p->privacy = vibeos_list_row_new (_("Only to VibeOS"), NULL);
+    gtk_widget_set_can_target (p->privacy, FALSE);
+    vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->privacy);
   }
   p->confirm = vibeos_list_row_new (_("Confirmations"), NULL);
   vibeos_list_row_set_chevron (VIBEOS_LIST_ROW (p->confirm));

@@ -32,6 +32,11 @@ G_BEGIN_DECLS
 
 typedef struct _DictateAction DictateAction;
 
+/* the card for what the coding agent `profile` (one of devd's ListProfiles, a{sv}) still needs: its install, with its
+ * sign-in after it, or its sign-in; NULL with error when it needs nothing or cannot be set up from Vibe. The same
+ * cards the model's proposals make (dictate-tools-dev.c) */
+DictateAction *dictate_dev_agent_card (GVariant *profile, GError **error);
+
 typedef struct {
   guint32 areas;                /* bit i: dictate_access_list ()[i] is on */
   const char *language;         /* the user's, for names of days and the like */

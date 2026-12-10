@@ -20,6 +20,7 @@
 #include "dictate-debuglog.h"
 #include "dictate-gst.h"
 #include "dictate-offline.h"
+#include "dictate-provider.h"
 #include "dictate-output.h"
 #include "dictate-remote.h"
 #include "dictate-tools.h"
@@ -212,7 +213,13 @@ static char *
 find_brain (DictateTalk *self)
 {
   g_autofree char *chosen = g_settings_get_string (self->settings, "talk-brain");
+  g_autofree char *own = g_settings_get_string (self->settings, "chat-provider");
+  const DictateProvider *provider = dictate_provider_by_id (own);
   g_autoptr (GPtrArray) dirs = NULL;
+
+  /* the user's own account, chosen in Settings, Models; "vibeos" is the talk-brain setting */
+  if (provider)
+    return g_strdup (dictate_provider_url (provider));
 
   if (dictate_brain_is_remote (chosen) || (*chosen && g_file_test (chosen, G_FILE_TEST_IS_REGULAR)))
     return g_steal_pointer (&chosen);

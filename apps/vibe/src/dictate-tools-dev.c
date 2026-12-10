@@ -543,6 +543,21 @@ profiles_get (ToolRun *run, GError **error)
   return reply ? g_variant_get_child_value (reply, 0) : NULL;
 }
 
+/* the coding agent the user chose in Vibe's settings, under Models; "" or NULL for none */
+static char *
+preferred_agent (void)
+{
+  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
+  g_autoptr (GSettingsSchema) schema = source ? g_settings_schema_source_lookup (source, "vibeos.Dictate", TRUE)
+                                              : NULL;
+  g_autoptr (GSettings) settings = NULL;
+
+  if (!schema || !g_settings_schema_has_key (schema, "dev-agent"))
+    return NULL;
+  settings = g_settings_new ("vibeos.Dictate");
+  return g_settings_get_string (settings, "dev-agent");
+}
+
 /* the profile `id`, or NULL */
 static GVariant *
 profile_find (GVariant *profiles, const char *id)
@@ -583,7 +598,7 @@ static void
 add_agents (JsonBuilder *b, ToolRun *run)
 {
   g_autoptr (GVariant) profiles = profiles_get (run, NULL);
-  g_autofree char *needed = NULL;
+  g_autofree char *needed = NULL, *preferred = preferred_agent ();
 
   if (!profiles)
     return;
@@ -602,6 +617,8 @@ add_agents (JsonBuilder *b, ToolRun *run)
       add_string (b, "name", name);
       add_string (b, "provider", provider);
       add_bool (b, "installed", dict_bool (profile, "installed"));
+      if (!g_strcmp0 (preferred, dict_string (profile, "id")))
+        add_bool (b, "users_choice", TRUE);
       /* (a devd that signs in to none does not say) */
       if (g_variant_lookup (profile, "signed-in", "b", &signed_in))
         add_bool (b, "signed_in", signed_in);
@@ -1386,7 +1403,11 @@ which_agent (GVariant *profiles, const char *agent, GError **error)
 {
   GVariant *found = NULL;
   guint installed = 0;
+  g_autofree char *preferred = preferred_agent ();
 
+  /* none named: the one the user chose in Settings, Models */
+  if (!agent && preferred && *preferred && (found = profile_find (profiles, preferred)))
+    return found;
   if (agent)
     {
       if (!(found = profile_find (profiles, agent)))
@@ -2118,6 +2139,12 @@ agent_steps (GVariant *profile, DictateAction *then, GError **error)
   if (!sign_in)
     tool_error (error, "%s is installed and signed in to already.", name);
   return g_steal_pointer (&sign_in);
+}
+
+DictateAction *
+dictate_dev_agent_card (GVariant *profile, GError **error)
+{
+  return agent_steps (profile, NULL, error);
 }
 
 /* the cards before `then`, the first proposed, and said to the model in `b`. FALSE with what to tell the model when

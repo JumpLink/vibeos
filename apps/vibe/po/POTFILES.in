@@ -2,6 +2,7 @@
 data/vibeos.Agent.desktop.in
 src/dictate-access.c
 src/dictate-confirm-page.c
+src/dictate-llm-page.c
 src/dictate-debuglog-page.c
 src/dictate-enroll.c
 src/dictate-onboarding.c
