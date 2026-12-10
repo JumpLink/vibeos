@@ -90,6 +90,7 @@ typedef struct {
   guint unseen_id;              /* out of sight: the window closes when this fires with nothing going on */
   guint refusals;               /* commands not carried out for the voice, one after the other */
   gboolean ex_opened;           /* I5: an app was opened in this exchange, and is over Vibe now */
+  gboolean ex_android;          /* an Android app was used in it, and may be over Vibe when the reply ends */
   char **ex_suggestions;        /* K2: replies to tap under the answer */
   char *ex_person;              /* the initials of whom the answer is about, for the orb */
   gboolean ex_choices;          /* F1: rows to pick from are in the middle */
@@ -405,6 +406,7 @@ vibe_archive (Window *self)
   g_clear_pointer (&self->ex_audio, g_bytes_unref);
   g_clear_pointer (&self->ex_access, g_free);
   self->ex_refused = self->ex_done = self->ex_undo = self->silence = self->help = self->ex_opened = FALSE;
+  self->ex_android = FALSE;
   self->ex_typed = FALSE;
   g_clear_pointer (&self->ex_suggestions, g_strfreev);
   g_clear_pointer (&self->ex_person, g_free);
@@ -514,6 +516,7 @@ vibe_ask_again (Window *self, DictateAskFlags flags)
   g_clear_pointer (&self->ex_note, g_free);
   g_clear_pointer (&self->ex_access, g_free);
   self->ex_refused = self->ex_done = self->ex_undo = self->help = self->ex_opened = FALSE;
+  self->ex_android = FALSE;
   g_clear_pointer (&self->ex_suggestions, g_strfreev);
   g_clear_pointer (&self->ex_person, g_free);
   self->ex_choices = FALSE;
@@ -1181,12 +1184,37 @@ on_talk_propose (DictateTalk *talk, DictateAction *action, Window *self)
 
 static void update_seen (Window *self);
 
+/* ---- the reply as a notification: an Android app Vibe used stays in front, and the reply is behind it ---- */
+
+#define REPLY_NOTIFICATION "reply"
+
+/* `text` notified, when this exchange used an Android app and Vibe is not in front. It stays when Vibe closes, and a
+ * tap on it opens Vibe on the conversation. (The lock screen shows only an app's icon: nothing of the text) */
+static void
+notify_unseen (Window *self, const char *text)
+{
+  GtkApplication *app = gtk_window_get_application (GTK_WINDOW (self->window));
+  g_autoptr (GNotification) notification = NULL;
+
+  if (!self->ex_android || !app || !text || !*text || gtk_window_is_active (GTK_WINDOW (self->window)))
+    return;
+  g_message ("window: not in front: the reply is notified");
+  notification = g_notification_new ("Vibe");
+  g_notification_set_body (notification, text);
+  g_notification_set_priority (notification, G_NOTIFICATION_PRIORITY_HIGH);
+  g_application_send_notification (G_APPLICATION (app), REPLY_NOTIFICATION, notification);
+}
+
 /* the window left the foreground (another app, the screen off): a countdown stops, and the card waits */
 static void
 on_window_active (GtkWindow *window, GParamSpec *pspec, Window *self)
 {
+  GtkApplication *app = gtk_window_get_application (window);
+
   if (!gtk_window_is_active (window))
     countdown_wait (self);
+  else if (app)
+    g_application_withdraw_notification (G_APPLICATION (app), REPLY_NOTIFICATION);
   update_seen (self);
 }
 
@@ -1246,6 +1274,8 @@ on_talk_tool (DictateTalk *talk, const char *name, const char *arguments, const 
 {
   if (self->answering && !g_strcmp0 (name, "open_app") && result && strstr (result, "\"opened\""))
     self->ex_opened = TRUE;
+  if (self->answering && g_str_has_prefix (name, "android_"))
+    self->ex_android = TRUE;
 }
 
 /* a tap on a suggestion or a choice: its label asked, as if said */
@@ -2209,6 +2239,8 @@ on_talk_state (DictateTalk *talk, Window *self)
 
       self->answering = FALSE;
       self->announcing = FALSE;
+      if (!announced && !self->stopping_reply)
+        notify_unseen (self, self->ex_reply->str);
       /* a call announced, still ringing: Vibe listens for what to do with it, on the screen or not */
       if (announced && was == DICTATE_TALK_SPEAKING && !self->stopping_reply && self->ringing
           && dictate_engine_get_state (self->engine) == DICTATE_IDLE)
@@ -2236,6 +2268,8 @@ on_talk_error (DictateTalk *talk, const char *message, Window *self)
   self->reply_failed = TRUE;
   dictate_cue_play (self->settings, DICTATE_CUE_FAILED);
   vibeos_snackbar_show (self->snackbar, message, NULL, NULL, NULL, VIBEOS_SNACKBAR_LONG);
+  if (self->answering)
+    notify_unseen (self, message);
 }
 
 /* the server had too many questions: its reply says so, and the cue is the failed one */
@@ -2316,6 +2350,7 @@ talk_clear (Window *self)
   g_clear_pointer (&self->ex_audio, g_bytes_unref);
   g_clear_pointer (&self->ex_access, g_free);
   self->ex_refused = self->ex_done = self->ex_undo = self->silence = self->answering = self->help = self->ex_opened = FALSE;
+  self->ex_android = FALSE;
   self->ex_typed = FALSE;
   g_clear_pointer (&self->ex_suggestions, g_strfreev);
   g_clear_pointer (&self->ex_person, g_free);
