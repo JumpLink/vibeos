@@ -274,8 +274,12 @@ msgid "VibeOS apps only"
 msgstr "Лише додатки VibeOS"
 
 #: src/sw-account-pages.c
-msgid "None of Debian's in the store's lists"
-msgstr "Без додатків Debian у списках магазину"
+msgid "Only apps made for VibeOS"
+msgstr "Лише застосунки, створені для VibeOS"
+
+#: src/sw-account-pages.c
+msgid "Debian and GNOME apps shown"
+msgstr "Показано застосунки Debian і GNOME"
 
 #: src/sw-account-pages.c
 msgid "About Software"

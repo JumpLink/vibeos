@@ -810,6 +810,16 @@ on_setting_changed (GSettings *settings, const char *key, GtkWidget *row)
     vibeos_list_row_set_value (VIBEOS_LIST_ROW (row), theme_label (settings));
 }
 
+/* under "VibeOS apps only": what the store's lists hold, as the switch stands */
+static void
+on_vibeos_only (GObject *toggle, GParamSpec *pspec, VibeosListRow *row)
+{
+  gboolean only = FALSE;
+
+  g_object_get (toggle, "active", &only, NULL);
+  vibeos_list_row_set_summary (row, only ? _("Only apps made for VibeOS") : _("Debian and GNOME apps shown"));
+}
+
 /* the settings' rows into `cards`, following the settings while `owner` lives */
 static void
 settings_rows (GtkWidget *cards, GtkWidget *owner)
@@ -827,9 +837,11 @@ settings_rows (GtkWidget *cards, GtkWidget *owner)
   if (settings)
     g_signal_connect_object (settings, "changed", G_CALLBACK (on_setting_changed), row, 0);
   vibeos_card_list_append (VIBEOS_CARD_LIST (cards), row);
-  row = vibeos_list_row_new (_("VibeOS apps only"), _("None of Debian's in the store's lists"));
+  row = vibeos_list_row_new (_("VibeOS apps only"), NULL);
   vibeos_list_row_set_icon (VIBEOS_LIST_ROW (row), "sw-apps-symbolic");
   toggle = vibeos_list_row_set_switch (VIBEOS_LIST_ROW (row), FALSE);
+  g_signal_connect (toggle, "notify::active", G_CALLBACK (on_vibeos_only), row);
+  on_vibeos_only (G_OBJECT (toggle), NULL, VIBEOS_LIST_ROW (row));
   if (settings)
     g_settings_bind (settings, "vibeos-only", toggle, "active", G_SETTINGS_BIND_DEFAULT);
   else

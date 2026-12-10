@@ -275,8 +275,12 @@ msgid "VibeOS apps only"
 msgstr "Nur VibeOS-Apps"
 
 #: src/sw-account-pages.c
-msgid "None of Debian's in the store's lists"
-msgstr "Keine Debian-Apps in den Listen des Stores"
+msgid "Only apps made for VibeOS"
+msgstr "Nur für VibeOS gemachte Apps"
+
+#: src/sw-account-pages.c
+msgid "Debian and GNOME apps shown"
+msgstr "Debian- und GNOME-Apps werden angezeigt"
 
 #: src/sw-account-pages.c
 msgid "About Software"

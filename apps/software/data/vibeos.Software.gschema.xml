@@ -24,7 +24,7 @@
         never installs updates by itself: they are installed from Mine.</description>
     </key>
     <key name="vibeos-only" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Only VibeOS's own apps in the store</summary>
       <description>When true, the store's lists (Featured, Apps, Games, the categories, See all and search) show only
         the apps from VibeOS's own source, none of Debian's. Mine still shows every app installed.</description>
