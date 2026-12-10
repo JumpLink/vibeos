@@ -1,3 +1,21 @@
+vibeos (1:0.1.8+6) unstable; urgency=medium
+
+  * Software lists only apps made for VibeOS unless you switch that off
+    in its settings, where the line under the switch says what the lists
+    hold. Its Theme setting is gone: it follows the system's light or dark.
+  * Vibe keeps your conversation and a few notes about you on the phone,
+    so it can carry on where you left off. Its settings show the notes,
+    forget them all, or turn this off.
+  * Vibe Dev mode: a Coding agent page in Vibe's settings, to choose who
+    writes your apps. Advanced users can have Vibe chat with Claude,
+    OpenAI, DeepSeek or GLM on their own key, in
+    ~/.config/vibeos/vibe.conf.
+  * An arrow in the status bar shows while your position is in use.
+  * New license: VibeOS is free for private use. Commercial use needs a
+    volume or yearly license (see COMMERCIAL.md).
+
+ -- pulpoff <pashkovsky@gmail.com>  Thu, 10 Dec 2026 04:17:10 +0100
+
 vibeos (1:0.1.8+5) unstable; urgency=medium
 
   * The drop under the text cursor stays under its text and no longer

@@ -17,6 +17,11 @@
   <url type="homepage">https://github.com/pulpoff/vibeos</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.8+6" date="2026-12-10">
+      <description>
+        <p>Vibe keeps your conversation and a few notes about you on the phone, so it can carry on where you left off; its settings show the notes, forget them all, or turn this off. Vibe Dev mode has a Coding agent page, to choose who writes your apps.</p>
+      </description>
+    </release>
     <release version="0.1.8+5" date="2026-12-09">
       <description>
         <p>The drop under the text cursor no longer covers the text field above the on-screen keyboard.</p>
