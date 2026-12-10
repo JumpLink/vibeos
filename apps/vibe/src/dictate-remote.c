@@ -140,11 +140,34 @@ add_calls (DictateRemote *self, const char *content, GPtrArray *calls)
   g_ptr_array_add (self->messages, json_builder_get_root (b));
 }
 
+/* an Android app's screen is long, and only the newest is of use: a task of twenty steps would otherwise fill the
+ * model's memory, and the request the server takes. Not for Claude, which refuses a conversation changed behind its
+ * thinking */
+static void
+drop_old_screens (DictateRemote *self)
+{
+  if (self->provider && self->provider->api == DICTATE_API_CLAUDE)
+    return;
+  for (guint i = 0; i < self->messages->len; i++)
+    {
+      JsonObject *message = json_node_get_object (self->messages->pdata[i]);
+      const char *content;
+
+      if (g_strcmp0 (json_object_get_string_member_with_default (message, "role", ""), "tool") != 0)
+        continue;
+      content = json_object_get_string_member_with_default (message, "content", "");
+      if (strstr (content, "\"android_screen\":"))
+        json_object_set_string_member (message, "content", "{\"note\":\"An earlier screen, gone now.\"}");
+    }
+}
+
 void
 dictate_remote_add_result (DictateRemote *self, const char *call_id, const char *result)
 {
   g_autoptr (JsonBuilder) b = json_builder_new ();
 
+  if (strstr (result, "\"android_screen\":"))
+    drop_old_screens (self);
   json_builder_begin_object (b);
   json_builder_set_member_name (b, "role");
   json_builder_add_string_value (b, "tool");

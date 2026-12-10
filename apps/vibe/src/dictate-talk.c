@@ -37,6 +37,9 @@
 #define SENTENCE_MAX    180     /* characters: a longer stretch without a sentence's mark is spoken in parts */
 #define VOICE_THREADS   2       /* the voice's (Piper is fast; the model has the fastest cores) */
 #define TOOL_CALLS_MAX  5       /* in a turn: then the model answers with what it has */
+/* using an Android app is a call for every tap, and each waits for the app: a turn that does has more of both */
+#define ANDROID_CALLS_MAX      30
+#define ANDROID_TOOL_TIMEOUT_MS 75000
 #define TOOL_TIMEOUT_MS 10000   /* a tool's: then the model is told it took too long */
 #define HOLD_AFTER      30      /* characters after a step's first sentence: then it is an answer, and spoken */
 
@@ -83,6 +86,7 @@ typedef struct {
   gboolean private_speaker;     /* and the answer plays on the speaker (found on the brain's thread) */
   gboolean locked;              /* the phone is locked: reading tools only (dictate_talk_set_locked) */
   guint countdown;              /* what an outward action proposed counts down (DictateToolContext) */
+  guint calls_max;              /* the tool calls this turn may make */
   /* Voice Match (dictate_talk_ask_full ()): the turn's speech, checked on the brain's thread before the model has it */
   GBytes *audio;                /* NULL: nothing to check (tapped, the PIN given, Voice Match off or not enrolled) */
   guint gated;                  /* bit DictateRisk: the classes the voice must be the owner's for */
@@ -1217,6 +1221,7 @@ post_acted (DictateTalk *self, guint turn, const char *name, const char *result)
   Post *p;
 
   if ((tier != DICTATE_TIER_UNDOABLE && tier != DICTATE_TIER_COSTLY) || is_error (result)
+      || strstr (result, "\"not_tapped_yet\"")
       || strstr (result, "\"note\":\"It was already"))
     return;
   p = g_new0 (Post, 1);
@@ -1241,7 +1246,9 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
 
       /* stopped: the calls still get results, so that the conversation stays whole */
       going = going && current (self, job->turn);
-      if (going && *used < TOOL_CALLS_MAX && !voice_allows (job, c->name))
+      if (g_str_has_prefix (c->name, "android_"))
+        job->calls_max = ANDROID_CALLS_MAX;
+      if (going && *used < job->calls_max && !voice_allows (job, c->name))
         {
           /* not the owner's voice for this: nothing more runs, and the turn ends with the refusal */
           g_message ("talk: tool %s not run: the voice is not the owner's", c->name);
@@ -1257,7 +1264,7 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
         }
       if (!going)
         result = g_strdup ("{\"error\": \"The user stopped this before it ran.\"}");
-      else if (*used >= TOOL_CALLS_MAX)
+      else if (*used >= job->calls_max)
         result = g_strdup ("{\"error\": \"Too many tools in one answer: answer with what you have.\"}");
       else
         {
@@ -1265,7 +1272,9 @@ run_calls (DictateTalk *self, Job *job, Writing *w, GPtrArray *calls, guint *use
 
           if (status)
             post_status (self, job->turn, status);
-          result = dictate_tools_run (c->name, c->arguments, &ctx, TOOL_TIMEOUT_MS);
+          result = dictate_tools_run (c->name, c->arguments, &ctx,
+                                      g_str_has_prefix (c->name, "android_") ? ANDROID_TOOL_TIMEOUT_MS
+                                                                              : TOOL_TIMEOUT_MS);
           (*used)++;
           post_acted (self, job->turn, c->name, result);
         }
@@ -1374,13 +1383,13 @@ answer (DictateTalk *self, Job *job)
   else if (job->remote && job->said && !g_network_monitor_get_network_available (g_network_monitor_get_default ()))
     g_set_error_literal (&error, DICTATE_BRAIN_ERROR, DICTATE_BRAIN_ERROR_OFFLINE, "no network");
   else
-    for (;; step++)
+    for (job->calls_max = TOOL_CALLS_MAX;; step++)
       {
         g_autoptr (GPtrArray) calls = NULL;
         gint64 t0 = g_get_monotonic_time ();
 
         /* past the last call allowed, the model is given no tools: it answers */
-        w.hold = tools && used < TOOL_CALLS_MAX;
+        w.hold = tools && used < job->calls_max;
         g_free (reply);
         reply = dictate_brain_step (self->brain, text, w.hold ? tools : NULL, on_piece, &w, &calls, cancellable,
                                     &error);

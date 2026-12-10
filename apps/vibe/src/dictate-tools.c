@@ -2,6 +2,7 @@
  * request offers, a call run on a thread of its own within its time, and the actions a tool proposes. */
 #include "dictate-tools-private.h"
 #include "dictate-access.h"
+#include "dictate-android.h"
 
 #include <glib/gi18n.h>
 #include <stdarg.h>
@@ -59,6 +60,9 @@ dictate_tools_area_has_tools (const char *area)
   guint n;
   const DictateTool *tools = dictate_tools_table (&n);
 
+  /* on a phone without Android there is nothing behind its switch */
+  if (!g_strcmp0 (area, ANDROID_AREA) && !dictate_android_installed ())
+    return FALSE;
   for (guint i = 0; i < n; i++)
     if (!g_strcmp0 (tools[i].area, area))
       return TRUE;
@@ -77,10 +81,13 @@ dictate_tools_find (const char *name)
   return NULL;
 }
 
-/* what a locked phone runs: the tools that read, and the flashlight (it is the lock screen's own tile too) */
+/* what a locked phone runs: the tools that read, and the flashlight (it is the lock screen's own tile too). Not an
+ * Android app's screen, which is anything at all */
 static gboolean
 locked_ok (const DictateTool *tool)
 {
+  if (!g_strcmp0 (tool->area, ANDROID_AREA))
+    return FALSE;
   return tool->tier == DICTATE_TIER_READ || !strcmp (tool->name, "set_flashlight");
 }
 
@@ -136,6 +143,8 @@ dictate_tools_definitions (guint32 areas, gboolean locked)
       g_autoptr (JsonNode) parameters = NULL;
 
       if (!area_on (areas, tools[i].area) || (locked && !locked_ok (&tools[i])))
+        continue;
+      if (!g_strcmp0 (tools[i].area, ANDROID_AREA) && !dictate_android_installed ())
         continue;
       if (!strcmp (tools[i].name, "request_access"))
         {
@@ -202,6 +211,12 @@ static const struct {
   { "get_mobile_network", DICTATE_RISK_EVERYDAY },
   { "get_running_apps", DICTATE_RISK_EVERYDAY },
   { "open_app", DICTATE_RISK_EVERYDAY },
+  { "android_screen", DICTATE_RISK_PERSONAL },
+  { "android_open", DICTATE_RISK_ACTIONS },
+  { "android_tap", DICTATE_RISK_ACTIONS },
+  { "android_type", DICTATE_RISK_ACTIONS },
+  { "android_scroll", DICTATE_RISK_PERSONAL },
+  { "android_back", DICTATE_RISK_PERSONAL },
   { "set_flashlight", DICTATE_RISK_EVERYDAY },
   { "get_phone_switches", DICTATE_RISK_EVERYDAY },
   { "set_volume", DICTATE_RISK_EVERYDAY },
@@ -330,7 +345,7 @@ tool_run_language (ToolRun *run)
 GCancellable *
 tool_run_cancellable (ToolRun *run)
 {
-  return run->cancellable;
+  return run ? run->cancellable : NULL;
 }
 
 void

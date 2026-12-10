@@ -55,7 +55,8 @@ brain_sources = ['src/dictate-brain.c', 'src/dictate-remote.c', 'src/dictate-dev
 # messages from their apps' SQLite stores, the calls from the Phone's call service, the app projects through
 # vibeos-devd (Vibe Dev mode); and the fixed grammar that runs them when the model cannot be reached
 tools_sources = ['src/dictate-tools.c', 'src/dictate-tools-phone.c', 'src/dictate-tools-device.c',
-                 'src/dictate-tools-dev.c', 'src/dictate-actions.c', 'src/dictate-offline.c', 'src/dictate-calls.c',
+                 'src/dictate-tools-dev.c', 'src/dictate-tools-android.c', 'src/dictate-android-screen.c',
+                 'src/dictate-actions.c', 'src/dictate-offline.c', 'src/dictate-calls.c',
                  'src/dictate-output.c']
 # vibeos-devd's D-Bus interface, which the tests' stand-in for it serves (tests/dev-mock.c)
 devd_xml = meson.current_source_dir() / '../../devtools/vibeos-devd/dbus/vibeos.Devd1.xml'
@@ -183,6 +184,11 @@ schemas = custom_target('schemas', input: dictate / 'data/vibeos.Dictate.gschema
 test('access', executable('test-access', 'tests/test-access.c', 'src/dictate-access.c', include_directories: inc,
                           c_args: args, dependencies: dependency('gio-2.0')),
      depends: schemas, env: ['GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(), 'GSETTINGS_BACKEND=memory'])
+
+# Android's screen read into text, and which of its buttons only the user taps
+test('android', executable('test-android', 'tests/test-android.c', 'src/dictate-android-screen.c',
+                           include_directories: inc, c_args: args,
+                           dependencies: [dependency('gio-2.0'), dependency('json-glib-1.0')]))
 
 # a switch that is off takes its area's tools away from the model, and a call to one anyway is refused
 test('tools', executable('test-tools', 'tests/test-tools.c', 'src/dictate-access.c', 'src/dictate-device.c',

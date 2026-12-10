@@ -11,6 +11,7 @@ static const DictateAccess ACCESS[] = {
   { "access-alarms", N_("Alarms and timers"), "alarms and timers" },
   { "access-settings", N_("Settings"), "the phone's settings" },
   { "access-apps", N_("Apps"), "apps" },
+  { "access-android", N_("Android apps"), "Android apps" },
   { "access-files", N_("Files"), "files" },
   { "access-camera", N_("Camera"), "the camera" },
   { "access-location", N_("Location and maps"), "maps, navigation and the phone's location" },

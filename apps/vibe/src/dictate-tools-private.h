@@ -11,6 +11,9 @@ G_BEGIN_DECLS
 
 typedef struct _ToolRun ToolRun;
 
+/* the switch of the tools that use Android apps (dictate-android.h) */
+#define ANDROID_AREA "access-android"
+
 /* a tool: its result for the model, a JSON object (NULL with `error`, whose message the model is given) */
 typedef JsonNode *(*ToolFunc) (JsonObject *args, ToolRun *run, GError **error);
 
@@ -96,6 +99,9 @@ void      dictate_action_set_tap_only    (DictateAction *self);
 void      dictate_action_set_carry_on    (DictateAction *self, const char *then);
 /* its kind, for the logs: "create an app project" */
 const char *dictate_action_kind          (DictateAction *self);
+
+/* an app started by its desktop id, through the shell as the launcher does; `run` NULL outside a tool's call */
+gboolean  tool_launch_app         (const char *id, ToolRun *run, GError **error);
 
 /* the phone's own tools (dictate-tools-device.c): the flashlight, the quick settings' switches, the volumes, the
  * brightness, what plays, where the phone is, the user's files */

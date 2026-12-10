@@ -31,9 +31,14 @@ test_all_on (void)
   const DictateAccess *access = dictate_access_list (&n);
 
   g_test_message ("%s", prompt);
-  g_assert_cmpuint (n, ==, 11);
+  g_assert_cmpuint (n, ==, 12);
+  /* every area is on from the start but Android apps, whose screens hold anything */
   for (guint i = 0; i < n; i++)
-    g_assert_true (g_settings_get_boolean (settings, access[i].key));
+    g_assert_cmpint (g_settings_get_boolean (settings, access[i].key), ==,
+                     !g_str_equal (access[i].key, "access-android"));
+  g_settings_set_boolean (settings, "access-android", TRUE);
+  g_free (prompt);
+  prompt = dictate_access_prompt (settings, has_tools);
   g_assert_true (g_str_has_prefix (prompt, "You can look things up and do things on this phone with your tools: the "
                                            "time, the battery and the storage, and calls, messages, contacts, "));
   /* the areas without tools are not named as usable */
@@ -54,6 +59,7 @@ test_some_off (void)
   g_autoptr (GSettings) settings = fresh_settings ();
   g_autofree char *prompt = NULL;
 
+  g_settings_set_boolean (settings, "access-android", TRUE);
   g_settings_set_boolean (settings, "access-calls", FALSE);
   g_settings_set_boolean (settings, "access-web", FALSE);
   prompt = dictate_access_prompt (settings, has_tools);

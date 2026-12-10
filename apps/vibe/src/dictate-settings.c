@@ -882,7 +882,12 @@ dictate_settings_page_new (GtkWidget *window, const DictateSettingsHooks *hooks)
   /* a switch only for what Vibe has tools for (the camera has none yet) */
   for (guint i = 0; i < n; i++)
     if (dictate_tools_area_has_tools (access[i].key))
-      switch_row (p, cards, _(access[i].title), NULL, access[i].key);
+      switch_row (p, cards, _(access[i].title),
+                  g_str_equal (access[i].key, "access-android")
+                    /* TRANSLATORS: under the switch "Android apps" in "What Vibe can use" */
+                    ? _("Vibe reads their screens and taps for you. It asks before it sends, orders or pays")
+                    : NULL,
+                  access[i].key);
 
   /* making apps: off until the user turns it on, and where the developer tools are not installed, the way to them */
   dev_row (p, cards);

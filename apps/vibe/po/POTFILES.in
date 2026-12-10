@@ -10,6 +10,7 @@ src/dictate-remote.c
 src/dictate-settings.c
 src/dictate-stage.c
 src/dictate-talk.c
+src/dictate-tools-android.c
 src/dictate-tools-dev.c
 src/dictate-tools-device.c
 src/dictate-tools-phone.c

@@ -136,6 +136,13 @@
       <summary>Agent can use apps</summary>
       <description>"Apps" in Agent's settings. Off, Agent is told it has no access to it, and says so when asked.</description>
     </key>
+    <key name="access-android" type="b">
+      <default>false</default>
+      <summary>Agent can use Android apps</summary>
+      <description>Agent can open an Android app, read its screen (sent to the model's server with the question),
+        tap and type in it. Buttons that send, order, pay, delete or call wait for the user's own tap. Off until
+        the user turns it on.</description>
+    </key>
     <key name="access-files" type="b">
       <default>true</default>
       <summary>Agent can use files</summary>

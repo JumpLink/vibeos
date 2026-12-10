@@ -10,6 +10,7 @@
 #include "dictate-access.h"
 #include "dictate-calls.h"
 #include "dictate-tools-private.h"
+#include "dictate-android.h"
 
 #include <gio/gdesktopappinfo.h>
 #include <glib/gi18n.h>
@@ -2080,8 +2081,8 @@ find_app (GPtrArray *apps, const char *name)
   return NULL;
 }
 
-static gboolean
-launch (const char *id, ToolRun *run, GError **error)
+gboolean
+tool_launch_app (const char *id, ToolRun *run, GError **error)
 {
   g_autoptr (GVariant) reply = NULL;
 
@@ -2117,7 +2118,7 @@ open_app (JsonObject *args, ToolRun *run, GError **error)
     }
   if (tool_run_dry (run))
     g_message ("tools: would open an app (dry run)");
-  else if (!launch (g_app_info_get_id (app), run, error))
+  else if (!tool_launch_app (g_app_info_get_id (app), run, error))
     return NULL;
   json_builder_begin_object (b);
   add_string (b, "opened", g_app_info_get_display_name (app));
@@ -4230,6 +4231,47 @@ static const DictateTool TOOLS[] = {
     "\"name\":{\"type\":\"string\",\"description\":\"The app's name, such as Camera, Clock or Settings.\"}"
     "},\"required\":[\"name\"]}", open_app,
     DICTATE_TIER_UNDOABLE, N_("opened an app"), FALSE },
+  { "android_open", "access-android", N_("Opening the app…"),
+    "Opens an Android app (WhatsApp, Bolt, Google Maps, any app from Google Play on this phone) to do something in "
+    "it for the user, such as writing a message, finding a place or ordering a ride, and gives its screen as a "
+    "numbered list. Then work one step at a time with android_tap (on a button), android_type (into a text field), "
+    "android_scroll and android_back, by the elements' numbers, until it is done. A \"text\" element is only "
+    "something written there. If you are not sure whom or what the user means, ask them. Sending, ordering and "
+    "paying happen only when the user taps the card a tap of yours brings up: never say that something was sent, "
+    "ordered or booked otherwise. If you cannot finish, say so and how far you got.",
+    "{\"type\":\"object\",\"properties\":{"
+    "\"app\":{\"type\":\"string\",\"description\":\"The app's name, such as WhatsApp, Bolt or Maps.\"},"
+    "\"link\":{\"type\":\"string\",\"description\":\"Optional, goes straight there: geo:0,0?q=chinese+restaurant "
+    "searches the map; https://wa.me/491701234567?text=Hello opens a WhatsApp chat with the text written (the "
+    "number with its country code).\"}"
+    "},\"required\":[\"app\"]}", tool_android_open,
+    DICTATE_TIER_UNDOABLE, N_("opened an Android app"), TRUE },
+  { "android_screen", "access-android", N_("Reading the screen…"),
+    "What the open Android app shows now, as a numbered list.",
+    "{\"type\":\"object\",\"properties\":{}}", tool_android_screen,
+    DICTATE_TIER_READ, N_("read an Android app's screen"), TRUE },
+  { "android_tap", "access-android", N_("Working in the app…"),
+    "Taps the button or switch with this number on the last screen, and gives the new screen. A button that sends, orders, "
+    "pays, deletes or calls is not tapped at once: the user gets a card to confirm it.",
+    "{\"type\":\"object\",\"properties\":{\"element\":{\"type\":\"integer\"}},\"required\":[\"element\"]}",
+    tool_android_tap, DICTATE_TIER_UNDOABLE, N_("tapped in an Android app"), TRUE },
+  { "android_type", "access-android", N_("Working in the app…"),
+    "Types text into the text field with this number, in place of what it holds, and gives the new screen. Typing "
+    "sends nothing: for a message, tap the send button after it.",
+    "{\"type\":\"object\",\"properties\":{\"element\":{\"type\":\"integer\"},"
+    "\"text\":{\"type\":\"string\"},\"enter\":{\"type\":\"boolean\",\"description\":\"Then press the keyboard's "
+    "Enter or search key: for a search box, an address or a phone number to be taken.\"}},"
+    "\"required\":[\"element\",\"text\"]}",
+    tool_android_type, DICTATE_TIER_UNDOABLE, N_("typed in an Android app"), TRUE },
+  { "android_scroll", "access-android", N_("Working in the app…"),
+    "Scrolls the Android app's screen, down for more of a list, and gives the new screen.",
+    "{\"type\":\"object\",\"properties\":{\"direction\":{\"type\":\"string\",\"enum\":[\"down\",\"up\"]}},"
+    "\"required\":[\"direction\"]}", tool_android_scroll,
+    DICTATE_TIER_UNDOABLE, N_("scrolled in an Android app"), TRUE },
+  { "android_back", "access-android", N_("Working in the app…"),
+    "Android's Back, and gives the screen it leads to.",
+    "{\"type\":\"object\",\"properties\":{}}", tool_android_back,
+    DICTATE_TIER_UNDOABLE, N_("went back in an Android app"), TRUE },
   { "get_place_hours", "access-location", N_("Looking up the opening hours…"),
     "A place's opening hours, from OpenStreetMap: whether it is open now, until when or when it opens, and the "
     "hours of the coming week, in the place's own time. For a shop, a museum, a restaurant or any other place.",
