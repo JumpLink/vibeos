@@ -232,21 +232,6 @@ msgstr "Solo cuando lo pida"
 msgid "Mine's Check for updates"
 msgstr "Con «Buscar actualizaciones» en Mis apps"
 
-#. TRANSLATORS: the theme: light or dark as the system's
-#: src/sw-account-pages.c
-msgid "As the system"
-msgstr "Como el sistema"
-
-# android: Etar preferences_light_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Light"
-msgstr "Claro"
-
-# android: Etar preferences_dark_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Dark"
-msgstr "Oscuro"
-
 #: src/sw-account-pages.c
 msgid "Software's settings are not installed."
 msgstr "Los ajustes de Software no están instalados."
@@ -262,11 +247,6 @@ msgid ""
 msgstr ""
 "Software busca actualizaciones al iniciarse y cuando cambian las "
 "aplicaciones. No las instala por sí solo: actualiza desde Mis apps."
-
-# android: Etar preferences_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Theme"
-msgstr "Tema"
 
 #: src/sw-account-pages.c
 msgid "VibeOS apps only"

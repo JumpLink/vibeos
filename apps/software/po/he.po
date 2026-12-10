@@ -229,21 +229,6 @@ msgstr "רק לפי בקשה"
 msgid "Mine's Check for updates"
 msgstr "הלחצן \"בדיקת עדכונים\" בכרטיסייה \"שלי\""
 
-#. TRANSLATORS: the theme: light or dark as the system's
-#: src/sw-account-pages.c
-msgid "As the system"
-msgstr "כמו במערכת"
-
-# android: Etar preferences_light_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Light"
-msgstr "בהירה"
-
-# android: Etar preferences_dark_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Dark"
-msgstr "כהה"
-
 #: src/sw-account-pages.c
 msgid "Software's settings are not installed."
 msgstr "ההגדרות של \"תוכנות\" לא מותקנות."
@@ -259,11 +244,6 @@ msgid ""
 msgstr ""
 "האפליקציה \"תוכנות\" מחפשת עדכונים כשהיא מופעלת וכשאפליקציות משתנות. היא לא "
 "מתקינה אותם בעצמה: העדכון נעשה מהכרטיסייה \"שלי\"."
-
-# android: Etar preferences_theme (other app, several translations, short)
-#: src/sw-account-pages.c
-msgid "Theme"
-msgstr "ערכת נושא"
 
 #: src/sw-account-pages.c
 msgid "VibeOS apps only"

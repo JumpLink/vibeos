@@ -674,15 +674,6 @@ static const struct {
   { "never", N_("Only when I ask"), N_("Mine's Check for updates") },
 };
 
-static const struct {
-  const char *id, *label;
-} themes[] = {
-  /* TRANSLATORS: the theme: light or dark as the system's */
-  { "system", N_("As the system") },
-  { "light", N_("Light") },
-  { "dark", N_("Dark") },
-};
-
 static const char *
 update_mode_label (GSettings *settings)
 {
@@ -692,17 +683,6 @@ update_mode_label (GSettings *settings)
     if (!g_strcmp0 (mode, update_modes[i].id))
       return _(update_modes[i].label);
   return _(update_modes[0].label);
-}
-
-static const char *
-theme_label (GSettings *settings)
-{
-  g_autofree char *theme = settings ? g_settings_get_string (settings, "color-scheme") : NULL;
-
-  for (guint i = 0; i < G_N_ELEMENTS (themes); i++)
-    if (!g_strcmp0 (theme, themes[i].id))
-      return _(themes[i].label);
-  return _(themes[0].label);
 }
 
 typedef struct {
@@ -783,19 +763,6 @@ on_updates_row (VibeosListRow *row, gpointer data)
 }
 
 static void
-on_theme_row (VibeosListRow *row, gpointer data)
-{
-  const char *ids[G_N_ELEMENTS (themes)], *labels[G_N_ELEMENTS (themes)];
-
-  for (guint i = 0; i < G_N_ELEMENTS (themes); i++)
-    {
-      ids[i] = themes[i].id;
-      labels[i] = _(themes[i].label);
-    }
-  choose (GTK_WIDGET (row), _("Theme"), NULL, "color-scheme", G_N_ELEMENTS (themes), ids, labels, NULL);
-}
-
-static void
 on_about_row (VibeosListRow *row, gpointer data)
 {
   sw_about_present (GTK_WIDGET (row));
@@ -806,8 +773,6 @@ on_setting_changed (GSettings *settings, const char *key, GtkWidget *row)
 {
   if (!g_strcmp0 (key, "update-mode") && g_object_get_data (G_OBJECT (row), "sw-updates-row"))
     vibeos_list_row_set_value (VIBEOS_LIST_ROW (row), update_mode_label (settings));
-  else if (!g_strcmp0 (key, "color-scheme") && g_object_get_data (G_OBJECT (row), "sw-theme-row"))
-    vibeos_list_row_set_value (VIBEOS_LIST_ROW (row), theme_label (settings));
 }
 
 /* under "VibeOS apps only": what the store's lists hold, as the switch stands */
@@ -846,14 +811,6 @@ settings_rows (GtkWidget *cards, GtkWidget *owner)
     g_settings_bind (settings, "vibeos-only", toggle, "active", G_SETTINGS_BIND_DEFAULT);
   else
     gtk_widget_set_sensitive (row, FALSE);
-  vibeos_card_list_append (VIBEOS_CARD_LIST (cards), row);
-  row = vibeos_list_row_new (_("Theme"), NULL);
-  vibeos_list_row_set_icon (VIBEOS_LIST_ROW (row), "sw-palette-symbolic");
-  vibeos_list_row_set_value (VIBEOS_LIST_ROW (row), theme_label (settings));
-  g_object_set_data (G_OBJECT (row), "sw-theme-row", GINT_TO_POINTER (1));
-  g_signal_connect (row, "clicked", G_CALLBACK (on_theme_row), NULL);
-  if (settings)
-    g_signal_connect_object (settings, "changed", G_CALLBACK (on_setting_changed), row, 0);
   vibeos_card_list_append (VIBEOS_CARD_LIST (cards), row);
   row = vibeos_list_row_new (_("About Software"), NULL);
   vibeos_list_row_set_icon (VIBEOS_LIST_ROW (row), "sw-info-symbolic");

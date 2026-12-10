@@ -233,21 +233,6 @@ msgstr "Alleen handmatig"
 msgid "Mine's Check for updates"
 msgstr "Via “Controleren op updates” in Mijn apps"
 
-#. TRANSLATORS: the theme: light or dark as the system's
-#: src/sw-account-pages.c
-msgid "As the system"
-msgstr "Systeemstandaard"
-
-# android: Etar preferences_light_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Light"
-msgstr "Licht"
-
-# android: Etar preferences_dark_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Dark"
-msgstr "Donker"
-
 #: src/sw-account-pages.c
 msgid "Software's settings are not installed."
 msgstr "De instellingen van Software zijn niet geïnstalleerd."
@@ -263,11 +248,6 @@ msgid ""
 msgstr ""
 "Software zoekt naar updates bij het starten en als apps veranderen. Ze "
 "worden niet vanzelf geïnstalleerd: update via Mijn apps."
-
-# android: Etar preferences_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Theme"
-msgstr "Thema"
 
 #: src/sw-account-pages.c
 msgid "VibeOS apps only"

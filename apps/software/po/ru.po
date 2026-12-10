@@ -233,21 +233,6 @@ msgstr "Только по запросу"
 msgid "Mine's Check for updates"
 msgstr "Кнопка «Проверить обновления» в разделе «Мои»"
 
-#. TRANSLATORS: the theme: light or dark as the system's
-#: src/sw-account-pages.c
-msgid "As the system"
-msgstr "Как в системе"
-
-# android: Etar preferences_light_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Light"
-msgstr "Светлая"
-
-# android: Etar preferences_dark_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Dark"
-msgstr "Тёмная"
-
 #: src/sw-account-pages.c
 msgid "Software's settings are not installed."
 msgstr "Настройки Центра приложений не установлены."
@@ -263,11 +248,6 @@ msgid ""
 msgstr ""
 "Центр приложений ищет обновления при запуске и при изменении приложений. Сам "
 "он их не устанавливает: обновляйте в разделе «Мои»."
-
-# android: Etar preferences_theme (other app, short)
-#: src/sw-account-pages.c
-msgid "Theme"
-msgstr "Тема"
 
 #: src/sw-account-pages.c
 msgid "VibeOS apps only"

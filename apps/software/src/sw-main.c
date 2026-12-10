@@ -45,17 +45,6 @@
 static GSettings *settings;
 static gboolean held;
 
-/* Software's own light or dark, from its setting */
-static void
-apply_scheme (void)
-{
-  g_autofree char *scheme = settings ? g_settings_get_string (settings, "color-scheme") : NULL;
-
-  vibeos_theme_set_scheme (vibeos_theme_get_default (),
-                           !g_strcmp0 (scheme, "light") ? VIBEOS_SCHEME_LIGHT
-                           : !g_strcmp0 (scheme, "dark") ? VIBEOS_SCHEME_DARK : VIBEOS_SCHEME_SYSTEM);
-}
-
 /* the store's lists: VibeOS's own apps only, or all of them */
 static void
 apply_source (void)
@@ -67,9 +56,7 @@ apply_source (void)
 static void
 on_setting_changed (GSettings *s, const char *key, gpointer data)
 {
-  if (!g_strcmp0 (key, "color-scheme"))
-    apply_scheme ();
-  else if (!g_strcmp0 (key, "vibeos-only"))
+  if (!g_strcmp0 (key, "vibeos-only"))
     apply_source ();
   else if (!g_strcmp0 (key, "update-mode"))
     /* a mode that allows more now: look at once */
@@ -119,7 +106,6 @@ on_startup (GApplication *app, gpointer data)
     }
   else
     g_warning ("the settings schema %s is not installed: the defaults stand", SW_APP_ID);
-  apply_scheme ();
   apply_source ();
   sw_device_load (NULL, NULL);
   sw_installer_get_default ();
