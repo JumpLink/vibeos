@@ -292,10 +292,20 @@ the tools in [`image/`](image/README.md). [`image/nura/`](image/nura/README.md) 
 
 ## License
 
-VibeOS's own code is under the [MIT license](LICENSE). Icons, images and the world-clock table converted from AOSP
-and LineageOS are Apache-2.0, as are the Material Symbols glyphs of both icon packs. The solar-system wallpaper's
-planets, Moon and Sun are NASA's public-domain images; its README credits each one. The calculator's constructive
-reals are under the SGI/HP CRCalc notice, and Roboto and Google Sans Flex are OFL-1.1 ("Google Sans Flex" is Google's
-trademark: [`fonts/sansflex/TRADEMARKS.txt`](fonts/sansflex/TRADEMARKS.txt)). [`debian/copyright`](debian/copyright)
-lists every file. The patches in [`patches/`](patches/README.md) are under the licences of what they change (the
-mutter patches are GPL-2.0-or-later, like mutter); each folder's README names its licence.
+**Free for private users. Commercial use needs a license.**
+
+- **Private and noncommercial use** is free: your own devices, study and hobby projects, charities, schools and public
+  bodies ([PolyForm Noncommercial 1.0.0](LICENSE)).
+- **Commercial use or deployment**, including shipping VibeOS on devices that are sold, needs a **volume or yearly
+  license** and attribution: see [COMMERCIAL.md](COMMERCIAL.md).
+
+The GNOME Shell extension (`extension/`) is GPL-2.0-or-later, as GNOME Shell is. Icons, images and the world-clock
+table converted from AOSP and LineageOS are Apache-2.0, as are the Material Symbols glyphs of both icon packs. The
+solar-system wallpaper's planets, Moon and Sun are NASA's public-domain images; its README credits each one. The
+calculator's constructive reals are under the SGI/HP CRCalc notice, and Roboto and Google Sans Flex are OFL-1.1
+("Google Sans Flex" is Google's trademark: [`fonts/sansflex/TRADEMARKS.txt`](fonts/sansflex/TRADEMARKS.txt)).
+[`debian/copyright`](debian/copyright) lists every file. The patches in [`patches/`](patches/README.md) are under the
+licences of what they change (the mutter patches are GPL-2.0-or-later, like mutter); each folder's README names its
+licence.
+
+Versions published before 10 December 2026 were under the [MIT license](LICENSE.MIT) and stay so.
