@@ -28,6 +28,7 @@
 #include "dictate-env.h"
 #include "dictate-handsfree.h"
 #include "dictate-history.h"
+#include "dictate-memory.h"
 #include "dictate-models.h"
 #include "dictate-onboarding.h"
 #include "dictate-output.h"
@@ -2321,6 +2322,7 @@ talk_clear (Window *self)
   self->ex_choices = FALSE;
   g_ptr_array_set_size (self->history, 0);
   dictate_history_clear ();
+  dictate_memory_drop_pending ();
   dictate_stage_clear_past (DICTATE_STAGE (self->stage));
   dictate_stage_reset (DICTATE_STAGE (self->stage));
   show_state (self);

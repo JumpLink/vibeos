@@ -4,6 +4,7 @@
 #include "dictate-agent-page.h"
 #include "dictate-download.h"
 #include "dictate-download-dialog.h"
+#include "dictate-memory.h"
 #include "dictate-confirm-page.h"
 #include "dictate-debuglog-page.h"
 #include "dictate-models.h"
@@ -717,6 +718,42 @@ on_confirm (VibeosListRow *row, Page *p)
 }
 
 static void
+on_forget (VibeosDialog *dialog, int response, gpointer data)
+{
+  if (response == VIBEOS_RESPONSE_OK)
+    dictate_memory_forget ();
+}
+
+/* the notes, as they are, and forgetting them */
+static void
+on_remembered (VibeosListRow *row, Page *p)
+{
+  g_autofree char *notes = dictate_memory_notes ();
+  VibeosDialog *dialog = vibeos_dialog_new (_("What Vibe remembers"));
+
+  if (notes)
+    {
+      GtkWidget *text = gtk_label_new (notes);
+      GtkWidget *scroll = gtk_scrolled_window_new ();
+
+      gtk_label_set_xalign (GTK_LABEL (text), 0);
+      gtk_label_set_wrap (GTK_LABEL (text), TRUE);
+      gtk_label_set_wrap_mode (GTK_LABEL (text), PANGO_WRAP_WORD_CHAR);
+      gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+      gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scroll), TRUE);
+      gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scroll), 360);
+      gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), text);
+      vibeos_dialog_set_content (dialog, scroll);
+      vibeos_dialog_add_button (dialog, _("Forget all"), VIBEOS_RESPONSE_OK);
+      g_signal_connect (dialog, "response", G_CALLBACK (on_forget), NULL);
+    }
+  else
+    vibeos_dialog_set_message (dialog, _("Nothing yet. Vibe takes notes about you as you talk with it."));
+  vibeos_dialog_add_button (dialog, _("Close"), VIBEOS_RESPONSE_CANCEL);
+  vibeos_dialog_present (dialog, p->window);
+}
+
+static void
 on_clear (VibeosListRow *row, Page *p)
 {
   p->hooks.clear_conversation (p->hooks.data);
@@ -850,9 +887,18 @@ dictate_settings_page_new (GtkWidget *window, const DictateSettingsHooks *hooks)
   /* making apps: off until the user turns it on, and where the developer tools are not installed, the way to them */
   dev_row (p, cards);
 
-  /* the conversation kept on the screen, which is what Vibe remembers */
+  /* the conversation kept on the screen, and the notes about the user */
   vibeos_card_list_add_group (VIBEOS_CARD_LIST (cards), _("Conversation"));
-  p->clear = vibeos_list_row_new (_("Clear conversation"), _("Deletes it from the phone, and Vibe forgets it"));
+  switch_row (p, cards, _("Memory"), _("Vibe keeps notes about you on this phone, so that it still knows you later"),
+              "memory");
+  {
+    GtkWidget *remembered = vibeos_list_row_new (_("What Vibe remembers"), _("Read it, or have it forgotten"));
+
+    vibeos_list_row_set_chevron (VIBEOS_LIST_ROW (remembered));
+    g_signal_connect (remembered, "clicked", G_CALLBACK (on_remembered), p);
+    vibeos_card_list_append (VIBEOS_CARD_LIST (cards), remembered);
+  }
+  p->clear = vibeos_list_row_new (_("Clear conversation"), _("Deletes it from the phone; the notes about you stay"));
   g_signal_connect (p->clear, "clicked", G_CALLBACK (on_clear), p);
   vibeos_card_list_append (VIBEOS_CARD_LIST (cards), p->clear);
 

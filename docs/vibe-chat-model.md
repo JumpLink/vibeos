@@ -29,3 +29,22 @@ server.
 
 The coding agent that writes your apps is separate: choose it in Vibe's settings, under **Development**, once Vibe
 Dev mode is on.
+
+## What Vibe remembers
+
+Both stay on the phone, in `~/.local/share/vibeos-dictate/`, readable by you only:
+
+| File | What it is |
+|---|---|
+| `conversation.json` | the chat itself, up to the last 200 exchanges |
+| `memory.txt` | short notes about you, a line each |
+
+Change the chat model and the new one is given the last 12 exchanges and the notes, so the conversation goes on.
+
+Every 4 questions, the model you are chatting with is sent your latest questions and the old notes, and writes the
+notes again. Only your own words are used for this, not Vibe's replies, so the content of a message or web page
+that Vibe read to you does not end up in them. The notes are left out while the phone is locked, in private mode on
+the speaker, and when the voice is not yours.
+
+In Vibe's settings, under **Conversation**, you can turn **Memory** off, read **What Vibe remembers**, or have it
+all forgotten. **Clear conversation** deletes the chat and keeps the notes. You can also edit `memory.txt`.

@@ -3,12 +3,14 @@
  * templates want user and assistant by turns), and the turn can be taken out of it as if never asked. With the
  * user's own account (Claude, or an OpenAI-style one): their key goes to that company, the phone's id and secret
  * never; Claude's tool loop sends its thinking back in the turn that made it, and not after. */
+#include <glib/gstdio.h>
 #include <string.h>
 #include <json-glib/json-glib.h>
 #include <libsoup/soup.h>
 
 #include "dictate-claude.h"
 #include "dictate-device.h"
+#include "dictate-memory.h"
 #include "dictate-provider.h"
 #include "dictate-remote.h"
 
@@ -28,6 +30,7 @@ typedef struct {
   char *headers;   /* a provider's last request: the headers that matter, "name=value;" */
   char *body;      /* and its body */
   guint claude;    /* the questions put to Claude */
+  guint noted;     /* the times notes were asked for */
   gboolean refuse; /* the key is refused */
 } Server;
 
@@ -147,6 +150,23 @@ on_openai (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTa
   soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, ASKED, strlen (ASKED));
 }
 
+/* a model asked for notes: it says something around them, which is not kept */
+static void
+on_notes (SoupServer *server, SoupServerMessage *msg, const char *path, GHashTable *query, gpointer data)
+{
+  static const char NOTES[] =
+    EV ("{\"choices\":[{\"delta\":{\"content\":\"Here they are:\\n- Is called Sam\\n- Likes tea\"}}]}")
+    "data: [DONE]\n\n";
+  Server *s = data;
+
+  g_mutex_lock (&s->lock);
+  keep_request (s, msg);
+  s->noted++;
+  g_mutex_unlock (&s->lock);
+  soup_server_message_set_status (msg, 200, NULL);
+  soup_server_message_set_response (msg, "text/event-stream", SOUP_MEMORY_STATIC, NOTES, strlen (NOTES));
+}
+
 static gpointer
 server_thread (gpointer data)
 {
@@ -161,6 +181,8 @@ server_thread (gpointer data)
   soup_server_add_handler (server, "/v1/chat/completions", on_chat, s, NULL);
   soup_server_add_handler (server, "/claude/v1/messages", on_claude, s, NULL);
   soup_server_add_handler (server, "/openai/v1/chat/completions", on_openai, s, NULL);
+  soup_server_add_handler (server, "/memory/v1/models", on_models, s, NULL);
+  soup_server_add_handler (server, "/memory/v1/chat/completions", on_notes, s, NULL);
   g_assert_true (soup_server_listen_local (server, 0, SOUP_SERVER_LISTEN_IPV4_ONLY, NULL));
   uris = soup_server_get_uris (server);
   g_mutex_lock (&s->lock);
@@ -471,6 +493,60 @@ test_config_file (void)
   g_assert_null (dictate_provider_chosen ());
 }
 
+/* notes about the user: asked for every few questions, from the user's words, and forgotten when told to */
+static void
+test_memory (void)
+{
+  Server s = { 0 };
+  GThread *thread = server_start (&s, 0);
+  g_autofree char *address = g_strdup_printf ("http://127.0.0.1:%u/memory/v1", s.port);
+  g_autofree char *path = g_build_filename (g_get_user_data_dir (), "vibeos-dictate", "memory.txt", NULL);
+  g_autofree char *notes = NULL;
+  GStatBuf st;
+
+  g_assert_null (dictate_memory_notes ());
+  dictate_memory_heard ("My name is Sam.", address);
+  dictate_memory_heard ("I like tea.", address);
+  dictate_memory_heard ("   ", address);
+  dictate_memory_heard ("Set an alarm.", address);
+  dictate_memory_wait ();
+  g_assert_cmpuint (s.noted, ==, 0);
+  dictate_memory_heard ("Thanks.\nBye.", address);
+  dictate_memory_wait ();
+  g_assert_cmpuint (s.noted, ==, 1);
+  assert_has (s.body, "My name is Sam.");
+  assert_has (s.body, "I like tea.");
+  assert_has (s.body, "Thanks. Bye.");
+  notes = dictate_memory_notes ();
+  g_assert_cmpstr (notes, ==, "- Is called Sam\n- Likes tea");
+  g_assert_cmpint (g_stat (path, &st), ==, 0);
+  g_assert_cmpint (st.st_mode & 0777, ==, 0600);
+
+  /* the next time it is given the notes it has, and only what was said since */
+  for (int i = 0; i < DICTATE_MEMORY_EVERY; i++)
+    dictate_memory_heard ("More.", address);
+  dictate_memory_wait ();
+  g_assert_cmpuint (s.noted, ==, 2);
+  assert_has (s.body, "Likes tea");
+  assert_lacks (s.body, "My name is Sam.");
+
+  /* a cleared conversation takes what was waiting with it, not the notes */
+  for (int i = 0; i < DICTATE_MEMORY_EVERY - 1; i++)
+    dictate_memory_heard ("Secret.", address);
+  dictate_memory_drop_pending ();
+  dictate_memory_heard ("One.", address);
+  dictate_memory_wait ();
+  g_assert_cmpuint (s.noted, ==, 2);
+  {
+    g_autofree char *still = dictate_memory_notes ();
+
+    g_assert_nonnull (still);
+  }
+  dictate_memory_forget ();
+  g_assert_null (dictate_memory_notes ());
+  server_stop (&s, thread);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -482,5 +558,6 @@ main (int argc, char **argv)
   g_test_add_func ("/remote/claude", test_claude);
   g_test_add_func ("/remote/openai", test_openai);
   g_test_add_func ("/remote/config-file", test_config_file);
+  g_test_add_func ("/remote/memory", test_memory);
   return g_test_run ();
 }

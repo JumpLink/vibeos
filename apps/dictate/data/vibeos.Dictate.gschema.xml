@@ -166,6 +166,11 @@
       <summary>The coding agent Vibe uses</summary>
       <description>"Coding agent" in Vibe's settings: the id of one of vibeos-devd's agents (claude-code, codex, …), used when the user does not name one. Empty: none chosen.</description>
     </key>
+    <key name="memory" type="b">
+      <default>true</default>
+      <summary>Vibe remembers things about the user</summary>
+      <description>"Memory" in Vibe's settings. On, the model Vibe chats with keeps short notes about the user from what they say, in vibeos-dictate/memory.txt in the user's data directory, and is given them with later questions, whichever model it is. Off, no notes are made or sent; those already there stay until forgotten.</description>
+    </key>
     <key name="first-run" type="b">
       <default>true</default>
       <summary>Vibe's introduction is still to come</summary>

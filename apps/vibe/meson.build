@@ -50,7 +50,7 @@ download = static_library('download', dictate / 'src/dictate-download.c', dictat
                                         + download_deps)
 
 brain_sources = ['src/dictate-brain.c', 'src/dictate-remote.c', 'src/dictate-device.c', 'src/dictate-debuglog.c',
-                 'src/dictate-claude.c', 'src/dictate-provider.c']
+                 'src/dictate-claude.c', 'src/dictate-provider.c', 'src/dictate-memory.c']
 # what the model can use on the phone (dictate-tools.h): Contacts and Calendar through EDS, the call log and the
 # messages from their apps' SQLite stores, the calls from the Phone's call service, the app projects through
 # vibeos-devd (Vibe Dev mode); and the fixed grammar that runs them when the model cannot be reached
@@ -210,7 +210,7 @@ test('debuglog', executable('test-debuglog', 'tests/test-debuglog.c', brain_sour
 
 # the model on a server, stood in for: a reply with nothing in it asked for again, and the conversation's turns in order
 test('remote', executable('test-remote', 'tests/test-remote.c', 'src/dictate-remote.c', 'src/dictate-device.c',
-                          'src/dictate-claude.c', 'src/dictate-provider.c',
+                          'src/dictate-claude.c', 'src/dictate-provider.c', 'src/dictate-memory.c',
                           'src/dictate-debuglog.c', include_directories: inc, c_args: args,
                           dependencies: [dependency('glib-2.0'), dependency('gio-2.0')] + remote_deps))
 
