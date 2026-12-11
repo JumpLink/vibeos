@@ -3,13 +3,17 @@
 # their first three patches are the system image's +surya3, 0012 and 0013 are upstream MR !1511, and the patched modem's
 # terse state (entered while the host sleeps) also quiets the bearers' WDS event reports and the 3GPP profile manager
 # events, which woke a sleeping phone, and the resume sync turns them on again. The QMI bearer also limits the MTU it
-# reports to the one its multiplexed link accepts (+fajita7, which is +fajita6 plus that patch). The same checks run
+# reports to the one its multiplexed link accepts (+fajita7, which is +fajita6 plus that patch). +surya13 is one
+# build for both phones: 0001 to 0011 are +surya12's, 0012 to 0022 are +fajita7's other patches renumbered and
+# made again to follow them, so that half must apply with no offsets and no fuzz, and 0006's provisioning
+# activation and 0013's operating-mode fix must sit together in src/mm-broadband-modem-qmi.c. The same checks run
 # on Debian's source first and must fail there, so they see the bug. The source comes from snapshot.debian.org, checked
 # against the .dsc's sha256, into $MM_SRC_CACHE (default ~/.cache/vibeos-test/modemmanager-1.24.2-2).
 # Needs sh, curl, tar (xz), patch, awk, grep, cmp and sha256sum; writes only the cache and a temporary directory.
 set -u
 T=$(cd "$(dirname "$0")/../.." && pwd)
 P6=$T/patches/modemmanager/1.24.2-2+surya3+fajita6 P7=$T/patches/modemmanager/1.24.2-2+surya3+fajita7
+P12=$T/patches/modemmanager/1.24.2-2+surya12 P13=$T/patches/modemmanager/1.24.2-2+surya13
 C=${MM_SRC_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/vibeos-test/modemmanager-1.24.2-2}
 DSC=modemmanager_1.24.2-2.dsc DSC_SHA256=51f3682ceb1f0ba154107d9cf2f75218b332823be19302c875d8d6874f1694a2
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -35,7 +39,8 @@ unpack() {
 		tar -C "$S" -xJf "$C/modemmanager_1.24.2-2.debian.tar.xz" || { echo "FAIL: cannot unpack the source"; exit 1; }
 	[ ! -e "$S/debian/patches/series" ] || { echo "FAIL: Debian's 1.24.2-2 has a series of its own now"; exit 1; }
 	B=$S/src/mm-broadband-modem.c Q=$S/src/mm-bearer-qmi.c M=$S/src/mm-iface-modem-3gpp-profile-manager.c
-	for f in "$B" "$Q" "$M"; do [ -f "$f" ] || { echo "FAIL: no $f"; exit 1; }; done
+	QC=$S/src/mm-broadband-modem-qmi.c
+	for f in "$B" "$Q" "$M" "$QC"; do [ -f "$f" ] || { echo "FAIL: no $f"; exit 1; }; done
 }
 unpack "$W/debian"
 
@@ -54,13 +59,17 @@ mtu_link() { awk '/^get_current_settings_ready \(/,/^}/' "$Q" | grep -q 'mtu = l
 bearers() { has TerseStep TERSE_STEP_BEARERS && quiets; }
 pm_quiet() { has TerseStep TERSE_STEP_DISABLE_UNSOLICITED_EVENTS_3GPP_PROFILE_MANAGER && pm_terse; }
 pm_resume() { has SyncingStep SYNCING_STEP_IFACE_3GPP_PROFILE_MANAGER && pm_sync; }
+provision() { grep -q 'unlock_required_activate_provisioning_session' "$QC" && grep -q 'modem_is_qcom_soc' "$QC"; }
+opmode() { awk '/^dms_get_operating_mode_ready \(/,/^}/' "$QC" | grep -A1 'case QMI_DMS_OPERATING_MODE_SHUTTING_DOWN:' |
+	grep -q 'MM_MODEM_POWER_STATE_OFF'; }
 
 has TerseStep TERSE_STEP_DISABLE_UNSOLICITED_EVENTS_3GPP || { echo "FAIL: Debian's 1.24.2-2 has no 3GPP terse step"; exit 1; }
-for c in bearers pm_quiet pm_resume mtu_link; do
+for c in bearers pm_quiet pm_resume mtu_link provision opmode; do
 	! $c || { echo "  FAIL: Debian's 1.24.2-2 already passes $c"; FAILS=$((FAILS + 1)); }
 done
 echo "  ok: Debian's 1.24.2-2 terse state leaves the bearers' event reports and the profile manager events on,"
-echo "  ok: and its QMI bearer reports the modem's MTU unchecked"
+echo "  ok: its QMI bearer reports the modem's MTU unchecked, and it has neither the provisioning activation"
+echo "  ok: nor the DMS operating-mode fix"
 
 # set DIR CHECKS...: DIR's patches are +surya3's and MR !1511's where they should be, apply to a fresh source, and
 # pass CHECKS
@@ -92,4 +101,48 @@ set_ok "$P7" mtu_link
 [ "$(cat "$P7/series")" = "$(cat "$P6/series"; echo 0015-bearer-qmi-limit-the-reported-mtu-to-the-link.patch)" ] &&
 	echo "  ok: +fajita7's series is +fajita6's, then 0015" || { echo "  FAIL: +fajita7 is not +fajita6 plus 0015"; FAILS=$((FAILS + 1)); }
 for f in $(cat "$P6/series"); do cmp -s "$P7/$f" "$P6/$f" || { echo "  FAIL: +fajita7's $f is not +fajita6's"; FAILS=$((FAILS + 1)); }; done
+
+# +surya13: one build for both phones. 0001 to 0011 are +surya12's byte for byte; 0012 to 0022 are +fajita7's 0004
+# and 0006 to 0015 with their messages kept, their hunks made again to follow the first eleven, so that half must
+# apply with no offsets and no fuzz.
+echo "1.24.2-2+surya13:"
+m=0
+for i in 1 2 3 4 5 6 7 8 9 10 11; do
+	f=$(sed -n "${i}p" "$P13/series")
+	cmp -s "$P13/$f" "$P12/$f" || { m=1; echo "  FAIL: $f is not +surya12's"; FAILS=$((FAILS + 1)); }
+done
+[ $m = 0 ] && echo "  ok: 0001 to 0011 are +surya12's, byte for byte"
+[ "$(LC_ALL=C ls "$P13" | grep '\.patch$')" = "$(cat "$P13/series")" ] &&
+	echo "  ok: series and the patch files agree" || { echo "  FAIL: series and the patch files differ"; FAILS=$((FAILS + 1)); }
+head -1 "$P13"/0019-*.patch | grep -q '^From 772c58bdfabda95398f8a958de328b8722386d50 ' &&
+	head -1 "$P13"/0020-*.patch | grep -q '^From 88e17376c7896caa3072d17f8498cf953fddc23f ' &&
+	echo "  ok: 0019 and 0020 are the commits of upstream MR !1511" || { echo "  FAIL: 0019/0020 are not MR !1511's commits"; FAILS=$((FAILS + 1)); }
+m=0 i=12
+for o in 0004 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015; do
+	n=$(printf '%04d' $i)
+	sed -n '1,/^---$/p' "$P13"/$n-*.patch >"$W/a"; sed -n '1,/^---$/p' "$P7"/$o-*.patch >"$W/b"
+	cmp -s "$W/a" "$W/b" || { m=1; echo "  FAIL: $n does not keep +fajita7 $o's message"; FAILS=$((FAILS + 1)); }
+	i=$((i + 1))
+done
+[ $m = 0 ] && echo "  ok: 0012 to 0022 keep +fajita7's, message for message"
+unpack "$W/$(basename "$P13")"
+sed -n '1,11p' "$P13/series" | while read -r p; do
+	(cd "$S" && patch -s -N -p1 --no-backup-if-mismatch < "$P13/$p") || { echo "  FAIL: $p does not apply"; exit 1; }
+done && echo "  ok: 0001 to 0011 apply, as +surya12 ships them" || exit 1
+: >"$W/log13"
+sed -n '12,$p' "$P13/series" | while read -r p; do
+	(cd "$S" && patch -N -p1 --no-backup-if-mismatch < "$P13/$p") >>"$W/log13" 2>&1 || { echo "  FAIL: $p does not apply"; exit 1; }
+done || exit 1
+if grep -Eq 'offset|fuzz|FAILED|reject' "$W/log13"; then
+	echo "  FAIL: 0012 to 0022 apply with offset or fuzz warnings"; grep -E 'offset|fuzz|FAILED|reject' "$W/log13" | sed 's/^/    /'
+	FAILS=$((FAILS + 1))
+else
+	echo "  ok: 0012 to 0022 apply after them, with no offsets and no fuzz"
+fi
+check "the terse state quiets the bearers' WDS event reports (MR !1511)" bearers
+check "the terse state quiets the 3GPP profile manager events" pm_quiet
+check "the resume sync turns the profile manager events on again and reports profiles as updated" pm_resume
+check "the QMI bearer limits the reported MTU to the link's" mtu_link
+check "0006's provisioning activation is in the QMI modem, gated to qcom-soc" provision
+check "0013's DMS operating-mode fix sits in the same file with it" opmode
 [ $FAILS = 0 ] && echo "all ok" || { echo "$FAILS failed"; exit 1; }
