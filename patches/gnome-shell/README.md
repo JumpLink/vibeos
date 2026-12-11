@@ -1,6 +1,6 @@
 # GNOME Shell mobile 51.1.mobile.22
 
-Nine patches to the mobile shell project's [gnome-shell-mobile](https://gitlab.gnome.org/World/MobileShell/gnome-shell-mobile)
+Ten patches to the mobile shell project's [gnome-shell-mobile](https://gitlab.gnome.org/World/MobileShell/gnome-shell-mobile)
 at tag 51.1.mobile.22 (commit c602286053f9e06b3493decb4a9dabe8ba20ad9c), the GNOME Shell the phones run from
 `/opt/gnome-mobile`.
 
@@ -15,6 +15,7 @@ at tag 51.1.mobile.22 (commit c602286053f9e06b3493decb4a9dabe8ba20ad9c), the GNO
 | `0007-brightnessManager-save-the-brightness-of-a-monitor-without-EDID.patch` | brightnessManager: a monitor without EDID has its brightness saved (no "Argument string may not be null" at startup) |
 | `0008-workspacesView-connect-monitors-changed-before-building-the-views.patch` | workspacesView: the overview's own `monitors-changed` handler runs before its views' backgrounds, so a monitor just gone gets no background made again (no `meta_display_get_monitor_geometry` criticals at the first monitor change). Not shipped: in no build yet, and none is made for it alone; it rides the next `/opt/gnome-mobile` build made for another reason, with that build's phone boot check |
 | `0009-screenshot-clear-the-offscreen-before-painting-the-stage.patch` | screenshot: the offscreen a screenshot paints the stage into is cleared first (`CLUTTER_PAINT_FLAG_CLEAR`, Screenshot, ScreenshotArea, PickColor and the screenshot UI), so what nothing paints is transparent in it, not what the buffer's memory held (dotted strips along the shade's edges, where it shrinks the windows behind it). Not shipped: in no build yet, and none is made for it alone; it rides the next `/opt/gnome-mobile` build made for another reason, with that build's phone boot check |
+| `0010-overviewControls-lay-out-the-controls-before-a-gesture-reads-their-boxes.patch` | overviewControls: an overview gesture that shows the overview for the first time lays the controls out before it reads their boxes. A startup held with 0004 has no startup animation, so the boxes were missing: the gesture's distance was NaN, every swipe from the bottom edge logged "Invalid position" and threw in `vfunc_allocate()`, and a swipe up and back down left the overview over the app. Not shipped: in no build yet, and none is made for it alone; it rides the next `/opt/gnome-mobile` build made for another reason, with that build's phone boot check |
 
 `series` lists them in order. [`image/build-mobile.sh`](../../image/build-mobile.sh) applies them (`0*.patch`, in
 name order) with [`patches/mutter`](../mutter/) to mutter-mobile:
@@ -24,8 +25,8 @@ name order) with [`patches/mutter`](../mutter/) to mutter-mobile:
 ## Shipped in
 
 `/opt/gnome-mobile` in the VibeOS system image (0.1.4.3 and later): `lib/gnome-shell/libshell-51.so` (the shell's
-JavaScript is a GResource inside it) is the tag with 0001-0005; 0006-0009 are in no image yet. The shell's other files
-there (`libst-51.so`, `bin/gnome-shell`, ...) are built from the tag: none of the nine changes their sources.
+JavaScript is a GResource inside it) is the tag with 0001-0005; 0006-0010 are in no image yet. The shell's other files
+there (`libst-51.so`, `bin/gnome-shell`, ...) are built from the tag: none of the ten changes their sources.
 The mutter-mobile shipped in the same `/opt/gnome-mobile` was built with [`patches/mutter`](../mutter/) 0001-0003 and
 0005; 0004 came later.
 
@@ -60,3 +61,11 @@ the two fix, and only from a shell whose mutter list (`PREFIX/share/vibeos/mutte
 `/opt/gnome-mobile` build carries it. The flag is public in mutter-mobile 51.1.mobile.22 (`clutter-paint-context.h`),
 and both calls hand their flags to `clutter_stage_paint_to_framebuffer`, which clears the framebuffer with it; mutter's
 own screen casts pass it for a frame they paint whole (`meta-stream-source.c`).
+
+0010 applies after them with no fuzz (on the tag's `js/` and `src/` with 0001-0009) and changes `js/ui/overviewControls.js`
+only. It has not been built yet either. [`image/test/overview-gesture-test.sh`](../../image/test/overview-gesture-test.sh)
+checks it without a build: it runs a headless GNOME Shell Mobile from `/opt/gnome-mobile` whose
+`ui/overviewControls.js` is replaced through `G_RESOURCE_OVERLAYS`, once without 0010 and once with it, after a startup
+an extension of the test's own held. In an emulated (qemu-user) arm64 shell of 51.1.mobile.22 (2026-12-06), without
+0010 a swipe up and back down left the overview shown and the shell logged 59 "Invalid position" lines; with it the app
+stayed shown, a swipe up showed the overview, and none were logged.
