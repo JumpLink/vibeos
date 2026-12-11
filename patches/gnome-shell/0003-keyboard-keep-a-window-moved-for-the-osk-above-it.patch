@@ -19,6 +19,19 @@ height above subtracts the bottom panel, which on vibeos reserves
 no strut, so the last 18 px of the window were still under the keys.
 A window closed with the keyboard up drops its fit.
 
+Unmaximize only vertically, and put the vertical bit back on close.
+The full unmaximize made the fitted window look floating, and libadwaita
+rounds a floating window's corners and shades it, so the corners sat on
+the keys. A window that keeps its horizontal maximize stays pinned to
+both side edges (mutter 51 keeps those edge constraints in
+update_edge_constraints, src/core/window.c), so the client keeps its
+tiled-left and tiled-right toplevel states, and libadwaita draws the
+tiled look, square corners and no shade, over the keyboard.
+set_maximize_flags ORs its flag in (meta_window_config_set_maximize_flags,
+src/core/meta-window-config.c), so on close the vertical bit returns the
+window to exactly the flags it had, where the old maximize() upgraded a
+vertically-maximized window to fully maximized.
+
 Mutter 51's unmaximize() and maximize() take no flags (the stock calls
 logged "Too many arguments" on every keyboard).
 
@@ -27,12 +40,19 @@ on the S10e, built into /opt/gnome-mobile by build51.sh), after 0001.
 ---
 --- a/js/ui/keyboard.js
 +++ b/js/ui/keyboard.js
-@@ -2343,25 +2343,57 @@
+@@ -2343,25 +2343,62 @@
          }
  
          if (show && window.maximized_vertically && !window.__keyboardMoved && !window.is_alien()) {
 -            const frameRect = window.get_frame_rect();
 -            const workArea = window.get_work_area_current_monitor();
+-
+-            this._bla = this.connect('notify::allocation', () => {
+-                const currentFrameRect = window.get_frame_rect();
+-                const currentWorkArea = window.get_work_area_current_monitor();
+-
+-                window.move_resize_frame(false, currentFrameRect.x, currentWorkArea.y, currentFrameRect.width, currentWorkArea.height - (this.allocation.get_height() - this._bottomPanelBox.allocation.get_height()));
+-            });
 +            // Fit the window, full width, from the top of the work area down to the keyboard's own top: not to the
 +            // work area less the bottom panel, which on vibeos reserves no strut and sits under the keys.
 +            // Mutter unmaximizes only once the client acks it, and the ack restores the window's floating rect,
@@ -76,16 +96,12 @@ on the S10e, built into /opt/gnome-mobile by build51.sh), after 0001.
 +                delete window.__keyboardUnfit;
 +            };
  
--            this._bla = this.connect('notify::allocation', () => {
--                const currentFrameRect = window.get_frame_rect();
--                const currentWorkArea = window.get_work_area_current_monitor();
--
--                window.move_resize_frame(false, currentFrameRect.x, currentWorkArea.y, currentFrameRect.width, currentWorkArea.height - (this.allocation.get_height() - this._bottomPanelBox.allocation.get_height()));
--            });
--
 -            window.unmaximize(Meta.MaximizeFlags.VERTICAL);
 -            window.move_resize_frame(false, frameRect.x, workArea.y, frameRect.width, workArea.height - (this.allocation.get_height() - (this._bottomPanelBox?.allocation.get_height() ?? 0)));
-+            window.unmaximize();
++            // Unmaximize only vertically: the window keeps its horizontal maximize, and the
++            // side-edge constraints that go with it keep the client's tiled-left/right states,
++            // so libadwaita draws the tiled look over the keys instead of the floating one.
++            window.set_unmaximize_flags(Meta.MaximizeFlags.VERTICAL);
 +            fit();
  
              window.__keyboardMoved = true;
@@ -95,7 +111,9 @@ on the S10e, built into /opt/gnome-mobile by build51.sh), after 0001.
 +            window.__keyboardUnfit();
  
 -            window.maximize(Meta.MaximizeFlags.VERTICAL);
-+            window.maximize();
++            // OR the vertical maximize back in: the window gets exactly the flags it had,
++            // where maximize() would upgrade one that was only maximized vertically.
++            window.set_maximize_flags(Meta.MaximizeFlags.VERTICAL);
              delete window.__keyboardMoved;
          }
  

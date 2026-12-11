@@ -21,7 +21,8 @@
 //   G  its window is an overlay one, as E has it, slides announced; with the keys up over it, the connection closes
 //      (the app gone from the bus, as in a crash): the claim ends and the window slides up for the field, as B has it.
 // An app whose desktop file says X-Vibeos-Keyboard=fit:
-//   F  the keyboard fits the window above the keys, as it did for every app once, and the window grows back.
+//   F  the keyboard fits the window above the keys, as it did for every app once, and the window grows back: fitted,
+//      the window keeps its horizontal maximize (tiled over the keys), and close puts the vertical bit back.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -216,9 +217,19 @@ export async function run() {
         };
         let resized = 0;
         let smallest = frame0.height;
+        // the flags the window had while it was not fully maximized: read the moment the fit takes the vertical
+        // maximize off (mutter applies the new flags within that call and notifies from within it; the stock
+        // shell's input method may then close the keys for the window's resize, and the client's acks land after
+        // its close has put the flags back, so no later moment can see them)
+        let flagsWhileFitted = null;
         win.connect('size-changed', () => {
             resized++;
             smallest = Math.min(smallest, win.get_frame_rect().height);
+        });
+        win.connect('notify::maximized-vertically', () => {
+            const flags = win.get_maximize_flags();
+            if (flags !== Meta.MaximizeFlags.BOTH && flagsWhileFitted === null)
+                flagsWhileFitted = flags;
         });
         const layouts0 = client.layouts().length, allocs0 = client.allocs().length;
         const top = () => monitor.y + monitor.height - keyboard().height;
@@ -312,9 +323,15 @@ export async function run() {
             check(`${label} A: the window is fitted above the keys`,
                 smallest <= top() - frame0.y + 1 && smallest < frame0.height && actor.translation_y === 0,
                 `${state()} smallest height ${smallest}`);
+            // (the fit takes only the vertical maximize off, so the window keeps its tiled look over the keys)
+            check(`${label} A: fitted, it kept its horizontal maximize`,
+                flagsWhileFitted === Meta.MaximizeFlags.HORIZONTAL, `${state()} saw ${flagsWhileFitted}`);
             await close();
             await until(() => sameFrame(), 5000);
-            check(`${label} D: the keyboard closed: the window grew back`, sameFrame() && actor.translation_y === 0, state());
+            // (close ORs the vertical bit back: the window has exactly the flags it was maximized with)
+            check(`${label} D: the keyboard closed: the window grew back`,
+                sameFrame() && actor.translation_y === 0 && win.get_maximize_flags() === Meta.MaximizeFlags.BOTH,
+                state());
             finish();
             return;
         }

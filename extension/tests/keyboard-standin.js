@@ -1,8 +1,9 @@
 // What the VibeOS shell has and a stock one has not, for the keyboard tests (which then run on a stock shell too): the
 // keyboard's bottom panel box (which the extension's keyboard takes away) and its map of popovers; mutter's
 // is_alien; and the keyboard's own fit of a window above the keys, as the VibeOS shell does it (keyboard.js
-// _animateWindow): the focused window, maximized, is unmaximized and sized from the top of the work area down to the
-// keys, and maximized again when they go. Nothing is changed in the VibeOS shell itself.
+// _animateWindow): the focused window, maximized, loses only its vertical maximize and is sized from the top of the
+// work area down to the keys — the horizontal maximize stays, so the window keeps its tiled look — and the vertical
+// maximize goes back on when the keys do. Nothing is changed in the VibeOS shell itself.
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
@@ -30,11 +31,11 @@ export function standInForTheMobileShell() {
             const area = window.get_work_area_current_monitor();
             const monitor = Main.layoutManager.keyboardMonitor;
             const height = monitor.y + monitor.height - this.allocation.get_height() - area.y;
-            window.unmaximize();
+            window.set_unmaximize_flags(Meta.MaximizeFlags.VERTICAL);
             window.move_resize_frame(false, area.x, area.y, area.width, height);
             window.__keyboardMoved = true;
         } else if (!show && window.__keyboardMoved) {
-            window.maximize();
+            window.set_maximize_flags(Meta.MaximizeFlags.VERTICAL);
             delete window.__keyboardMoved;
         }
     };
