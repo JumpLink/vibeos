@@ -76,6 +76,13 @@ On the OnePlus 6T the payload also blacklists `hci_uart` (`/etc/modprobe.d/fajit
 `fajita-bt-late.service` once `wlan0` exists: without it Bluetooth appeared after 2 min 40 s on a boot with no SIM, with it
 after about 25 s.
 
+On the OnePlus 6T the payload also makes the display rotate. iio-sensor-proxy 3.9 declares only the SSC light and
+compass sensors for the fastrpc-adsp device, and its unit gives up on the SSC registry (exit 0, and nothing restarts
+it) before `hexagonrpcd` — which starts ~108 s into boot and serves that registry ~15 s later — has it:
+`/etc/udev/rules.d/82-fajita-ssc-accel.rules` adds `ssc-accel` to the sensor list, and
+`iio-sensor-proxy.service.d/50-fajita-wait-dsp.conf` starts the proxy 20 s behind `hexagonrpcd` and restarts it
+if it still gave up. A reboot on 2026-12-06 with both files found the accelerometer, and rotation worked.
+
 Not carried, because Debian has no package for them and Alpine binaries cannot run on Debian: `bootmac` (Wi-Fi and Bluetooth addresses; the payload's `vibeos-bt-addr` and `vibeos-wlan-addr` set both from the boot
 serial), `swclock-offset`. The report lists what was left out for the build you converted.
 

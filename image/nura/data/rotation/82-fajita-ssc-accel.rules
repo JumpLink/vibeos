@@ -1,0 +1,4 @@
+# The 6T's accelerometer: iio-sensor-proxy 3.9's own rule (80) declares only the SSC light and compass sensors for
+# the fastrpc-adsp device; this rule, later in udev's order, adds ssc-accel to that list, so the proxy reads the
+# accelerometer and the display rotates
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel"
