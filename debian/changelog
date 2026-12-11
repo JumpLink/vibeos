@@ -1,16 +1,17 @@
-vibeos (1:0.1.9~rc1) unstable; urgency=medium
+vibeos (1:0.1.9) unstable; urgency=medium
 
   * Vibe can use your Android apps: it opens one, reads its screen, taps and
     types. Turn it on in Vibe's settings, under Android apps. When the app is
     still in front as Vibe answers, the answer comes as a notification.
   * Vibe no longer opens by itself when you log in. Its introduction plays the
     first time you open it.
-  * A microSD card mounts by itself, so Files shows it.
+  * A microSD card mounts by itself, so Files shows it. (On the Galaxy S10e
+    the card slot also needs a new boot image, which an update does not
+    install.)
+  * Camera no longer warns about heat while the phone is only warm.
   * The rotate button draws the phone the way you see your screen.
-  * Galaxy S10e: Android apps wake the phone far less while the screen is off.
-  * Xiaomi Pad 5: after sleep the screen comes back on and keeps rotating.
 
- -- pulpoff <pashkovsky@gmail.com>  Thu, 10 Dec 2026 23:33:08 +0100
+ -- pulpoff <pashkovsky@gmail.com>  Fri, 11 Dec 2026 03:04:02 +0100
 
 vibeos (1:0.1.8+7) unstable; urgency=medium
 
