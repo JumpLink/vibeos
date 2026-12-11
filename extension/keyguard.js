@@ -363,6 +363,15 @@ export class Keyguard extends Signals.EventEmitter {
         return this._secret.secure;
     }
 
+    // screenlock.js's ScreenLock: the public name of _secure, and this lock replaces GNOME Shell's own (power.js)
+    get secure() {
+        return this._secure;
+    }
+
+    get ownsShellLock() {
+        return true;
+    }
+
     // --- the view
 
     _build() {
