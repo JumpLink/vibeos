@@ -72,6 +72,10 @@ SIM's provisioning session) by `qcom-uim-provision`, which opens that session wh
 Android's RIL would; without it the 6T's modem sees the card and ModemManager reports `sim-missing`. It needs
 `qmicli` (libqmi-utils) in the system image.
 
+On the OnePlus 6T the payload also blacklists `hci_uart` (`/etc/modprobe.d/fajita-bt-late.conf`) and loads it from
+`fajita-bt-late.service` once `wlan0` exists: without it Bluetooth appeared after 2 min 40 s on a boot with no SIM, with it
+after about 25 s.
+
 Not carried, because Debian has no package for them and Alpine binaries cannot run on Debian: `bootmac` (Wi-Fi and Bluetooth addresses; the payload's `vibeos-bt-addr` and `vibeos-wlan-addr` set both from the boot
 serial), `swclock-offset`. The report lists what was left out for the build you converted.
 

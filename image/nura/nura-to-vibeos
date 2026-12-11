@@ -949,6 +949,16 @@ def build_payload(nura, args, P, kver, moddir, system_files, soc, skip=frozenset
             os.chmod(os.path.join(P, dst), mode)
             pl.carried.append((dst, 'bootmac (replaced by vibeos-%s)' % sub))
         enable.append('vibeos-bt-addr.service')
+    # the 6T's WCN3990 Bluetooth driver (hci_uart) probes at boot while the modem and Wi-Fi hold the system up: with no
+    # SIM, Bluetooth came up after 2 min 40 s. It is blacklisted and loaded once wlan0 exists (about 25 s)
+    if nura.dev == 'oneplus-fajita':
+        for name, dst, mode in (('fajita-bt-late.conf', 'etc/modprobe.d/fajita-bt-late.conf', 0o644),
+                                ('fajita-bt-late.service', 'usr/lib/systemd/system/fajita-bt-late.service', 0o644)):
+            os.makedirs(os.path.dirname(os.path.join(P, dst)), exist_ok=True)
+            shutil.copyfile(os.path.join(HERE, 'data', 'bt-late', name), os.path.join(P, dst))
+            os.chmod(os.path.join(P, dst), mode)
+            pl.carried.append((dst, 'vibeos (OnePlus 6T Bluetooth boot-race workaround)'))
+        enable.append('fajita-bt-late.service')
     # q6voiced is not in Debian: without what it does, a call connects and stays silent both ways
     if 'q6voiced' in nura.pkgs:
         need = [d for d in ('python3-gi', 'libasound2t64') if system is None or d not in system.ver]

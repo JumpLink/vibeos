@@ -1,0 +1,12 @@
+[Unit]
+Description=Load the WCN3990 Bluetooth driver once Wi-Fi is up (OnePlus 6T boot-race workaround)
+Wants=sys-subsystem-net-devices-wlan0.device
+After=sys-subsystem-net-devices-wlan0.device
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 10
+ExecStart=/usr/sbin/modprobe hci_uart
+
+[Install]
+WantedBy=multi-user.target
