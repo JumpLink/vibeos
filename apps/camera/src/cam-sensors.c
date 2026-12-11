@@ -300,6 +300,13 @@ on_battery_proxy (GObject *object, GAsyncResult *result, gpointer data)
 
 /* ---- thermal zones --------------------------------------------------------------------------------------------- */
 
+/* A chip's zone (critical at 95 °C or more) may have passive trips set low, to slow the cores early and keep the
+ * phone cool to the hand (58 °C on a Galaxy S10e): nothing to tell the user, so there "moderate" waits for 75 °C and
+ * "severe" for 85 °C. A zone that gives up sooner (a skin or battery sensor) is taken at its word. */
+#define CHIP_CRITICAL 95000
+#define CHIP_MODERATE 75000
+#define CHIP_SEVERE   85000
+
 /* One zone against its own trip points: the first passive one is where the kernel starts throttling (moderate),
  * the last passive or the hot one where it throttles hard (severe), ten degrees short of critical is critical, and
  * critical itself is an emergency. */
@@ -335,13 +342,21 @@ zone_status (const char *zone)
       else if (!strcmp (type, "critical"))
         critical = MIN (critical, trip);
     }
+  double moderate = first_passive;
+  double severe = last_passive != first_passive ? last_passive : G_MAXDOUBLE;
+
+  if (critical != G_MAXDOUBLE && critical >= CHIP_CRITICAL)
+    {
+      moderate = MAX (moderate, CHIP_MODERATE);
+      severe = MAX (severe, CHIP_SEVERE);
+    }
   if (temp >= critical)
     return CAM_THERMAL_EMERGENCY;
   if (critical != G_MAXDOUBLE && temp >= critical - 10000)
     return CAM_THERMAL_CRITICAL;
-  if (temp >= hot || (last_passive != first_passive && temp >= last_passive))
+  if (temp >= hot || temp >= severe)
     return CAM_THERMAL_SEVERE;
-  if (temp >= first_passive)
+  if (temp >= moderate)
     return CAM_THERMAL_MODERATE;
   return CAM_THERMAL_NONE;
 }
