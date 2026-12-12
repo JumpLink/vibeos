@@ -40,19 +40,35 @@ Checksums of the assets:
 
 ## Measured on the 6T
 
-Nothing yet. Fill in before this stops being a draft; leave a line out rather than guess it.
+Nothing yet. Fill in before this stops being a draft; leave a line out rather than guess it. A row of the first
+table that fails stops the release; a row of the second that fails moves to the known gaps.
 
-| What | Result |
+| Needed for the release | Result |
+|---|---|
+| The zips install from recovery as `INSTALL-fajita.txt` says | |
+| The way back in `INSTALL-fajita.txt` works | |
+| First boot ends in Atoll's session, locked, with the PIN pad | |
+| The PIN unlocks the session and the login keyring | |
+| Wi-Fi | |
+| Mobile data | |
+| One call in and one out, audio both ways | |
+| One SMS in and one out | |
+| Data restored from a backup, file counts match | |
+
+| Measured, not needed for the release | Result |
 |---|---|
 | Boots with `fastboot boot` (boot image only) | |
-| Boots from the boot partition after the device zip | |
-| Display, touch | |
-| Wi-Fi | |
-| Mobile data, calls | |
-| Camera | |
-| Audio | |
-| Battery, charging | |
+| Suspend and wake | |
+| A photo with one back camera in Snapshot | |
+| Rotation and its suggestion | |
+| On-screen keyboard with word suggestions | |
+| Quick settings and the flashlight | |
+| GNOME Software installs a Flatpak | |
+| Restart to Bootloader | |
+| Battery over one day | |
 | Time to first boot | |
+
+Calls and SMS use VibeOS's Phone and Messages apps; Atoll's own choices for those roles come later.
 
 ## Known gaps
 
@@ -64,6 +80,8 @@ Nothing yet. Fill in before this stops being a draft; leave a line out rather th
   does and does not work).
 - What the device zip carries over from Nura's build and what it leaves out is in its report; this release does not
   repeat it.
+- Not in this preview: GNOME Settings with Change PIN, the fingerprint reader, passkeys, and a measured day without
+  a crash of the shell.
 
 ## VibeOS's session is the fallback
 
