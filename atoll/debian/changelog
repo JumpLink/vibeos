@@ -9,8 +9,18 @@ atoll (0.1.15) unstable; urgency=medium
     unlock.
   * tests: session-mode.js checks the app grid after the first unlock in
     GNOME Shell Mobile.
+  * mobile-shell: 51.2.mobile.8-0+atoll7 builds atoll-51 at 1674d3583,
+    which merges "keyring: Cancel a prompt that asks after the prompter is
+    off" (#4). A keyring prompt that the shell's prompter let go before it
+    asked opened its password dialog anyway, and a second turn-off of the
+    prompter threw. With the restored login keyring on the 6T, several
+    "Authentication required" dialogs came up at every start
+    (0.2.0-preview1-rc1, 2026-12-13).
+  * tests: session-mode.js turns the prompter off twice under a pending
+    prompt and checks that nothing throws, the prompt is cancelled and no
+    dialog opens.
 
- -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 10:30:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 11:50:00 +0100
 
 atoll (0.1.14) unstable; urgency=medium
 

@@ -1,6 +1,7 @@
 // session-mode.sh's automation script, inside GNOME Shell started with --mode=atoll: the session starts locked, the
 // mode turns shell@atoll on, shell@vibeos (installed next to it) stays off, and after an unlock shell@atoll runs
 // VibeOS's modules from it.
+import Gcr from 'gi://Gcr';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -100,6 +101,51 @@ export async function run() {
         await until(grid, 10000);
         check('unlocked with no window: the app grid is shown', grid(),
             `overview ${Main.overview.visible}, state ${Main.overview._overview?.controls?._stateAdjustment?.value}`);
+    }
+    // a prompt the prompter let go before it asked (Shell.KeyringPrompt ignores a cancel then) is cancelled when it
+    // asks, and turning the prompter off a second time with it pending does not throw: on the 6T the shell's own
+    // update and componentsync turned it off one after the other under such a prompt, the second threw, and password
+    // dialogs came up (0.2.0-preview1-rc1, 2026-12-13). The prompter's own disable(), not componentsync's wrapper of
+    // it, as the shell's update calls it. Only Atoll's GNOME Shell Mobile carries the fix ("keyring: Cancel a prompt
+    // that asks after the prompter is off")
+    if (Main.layoutManager.holdStartup) {
+        const settle = (promise, ms) => Promise.race([promise, sleep(ms).then(() => 'no answer')]);
+        const k = keyring();
+        const modals = Main.modalCount;
+        let prompt = null, thrown = null, answer = 'not asked';
+        try {
+            prompt = await settle(new Promise((resolve, reject) => Gcr.SystemPrompt.open_for_prompter_async(
+                Gio.DBus.session.get_unique_name(), 10, null, (_o, res) => {
+                    try {
+                        resolve(Gcr.SystemPrompt.open_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                })), 15000);
+            const disable = Object.getPrototypeOf(k).disable;
+            try {
+                disable.call(k);
+                disable.call(k);
+            } catch (e) {
+                thrown = e;
+            }
+            answer = await settle(new Promise((resolve, reject) => prompt.password_async(null, (_p, res) => {
+                try {
+                    resolve(prompt.password_finish(res));
+                } catch (e) {
+                    reject(e);
+                }
+            })), 15000);
+        } catch (e) {
+            answer = `${e}`;
+        }
+        const modalsAsked = Main.modalCount;
+        if (prompt instanceof Gcr.SystemPrompt)
+            prompt.close(null);
+        k.enable();
+        check("the keyring's prompter turns off twice under a prompt", !thrown, `${thrown ?? ''}`);
+        check('a prompt that asks after the prompter is off is cancelled', answer === null, `${answer}`);
+        check('and opens no dialog', modalsAsked === modals, `modal count ${modals} -> ${modalsAsked}`);
     }
     check('the mode enables shell@atoll and nothing else',
         JSON.stringify(Main.sessionMode.enabledExtensions) === '["shell@atoll"]',
