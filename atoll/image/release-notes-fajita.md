@@ -49,7 +49,7 @@ that fails moves to the known gaps.
 | The zips install from recovery as `INSTALL-fajita.txt` says | rc1: yes, by its steps since rc1 |
 | The way back in `INSTALL-fajita.txt` works | |
 | First boot ends in Atoll's session, locked, with the PIN pad | rc1: yes, the first-PIN dialog came first |
-| The PIN unlocks the session and the login keyring | |
+| The PIN unlocks the session and the login keyring | rc1: yes, with the restored keyring, after a restart |
 | Wi-Fi | rc1: yes (SSH and the restore went over it) |
 | Mobile data | |
 | One call in and one out, audio both ways | |
