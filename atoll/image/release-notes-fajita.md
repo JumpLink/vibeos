@@ -51,7 +51,7 @@ that fails moves to the known gaps.
 | First boot ends in Atoll's session, locked, with the PIN pad | rc1: yes, the first-PIN dialog came first |
 | The PIN unlocks the session and the login keyring | rc1: yes, with the restored keyring, after a restart |
 | Wi-Fi | rc1: yes (SSH and the restore went over it) |
-| Mobile data | |
+| Mobile data | rc1: yes, two HTTPS pages fetched over the modem's interface alone, not Wi-Fi |
 | One call in and one out, audio both ways | |
 | One SMS in and one out | |
 | Data restored from a backup, file counts match | rc1: yes, all 12 groups of the backup |
