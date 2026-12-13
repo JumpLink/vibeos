@@ -1,4 +1,4 @@
-Atoll @VERSION@ for the OnePlus 6T (fajita). A pre-release: **not yet tried on a 6T**.
+Atoll @VERSION@ for the OnePlus 6T (fajita). A pre-release, installed on one 6T so far.
 
 Read `INSTALL-fajita.txt` (attached) before anything else. It says what is erased, what is kept, how to try the boot
 image without writing the boot partition, and how to go back. Installing the system zip erases the phone's internal
@@ -40,16 +40,17 @@ Checksums of the assets:
 
 ## Measured on the 6T
 
-Nothing yet. Fill in before this stops being a draft; leave a line out rather than guess it. A row of the first
-table that fails stops the release; a row of the second that fails moves to the known gaps.
+From rc1 on one 6T (2026-12-13) where it says so; the rest is open. Fill in before this stops being a draft;
+leave a line out rather than guess it. A row of the first table that fails stops the release; a row of the second
+that fails moves to the known gaps.
 
 | Needed for the release | Result |
 |---|---|
-| The zips install from recovery as `INSTALL-fajita.txt` says | |
+| The zips install from recovery as `INSTALL-fajita.txt` says | rc1: yes, by its steps since rc1 |
 | The way back in `INSTALL-fajita.txt` works | |
-| First boot ends in Atoll's session, locked, with the PIN pad | |
+| First boot ends in Atoll's session, locked, with the PIN pad | rc1: yes, the first-PIN dialog came first |
 | The PIN unlocks the session and the login keyring | |
-| Wi-Fi | |
+| Wi-Fi | rc1: yes (SSH and the restore went over it) |
 | Mobile data | |
 | One call in and one out, audio both ways | |
 | One SMS in and one out | |
@@ -57,7 +58,7 @@ table that fails stops the release; a row of the second that fails moves to the 
 
 | Measured, not needed for the release | Result |
 |---|---|
-| Boots with `fastboot boot` (boot image only) | |
+| Boots with `fastboot boot` (boot image only) | rc1: yes, twice with `fastboot reboot-bootloader` between |
 | Suspend and wake | |
 | A photo with one back camera in Snapshot | |
 | Rotation and its suggestion | |
@@ -72,10 +73,9 @@ Calls and SMS use VibeOS's Phone and Messages apps; Atoll's own choices for thos
 
 ## Known gaps
 
-- Not installed on any phone yet: the zips were tested in a chroot of LineageOS recovery and the boot image in qemu,
-  not on a 6T.
-- The first-PIN dialog is tested in a headless GNOME Shell (`first-pin.sh`), not yet on a freshly installed 6T.
-  Until the PIN is chosen the account keeps the published password; SSH is off in the image.
+- Installed on one 6T (rc1). Writing the boot image to the boot partition, so the phone starts Atoll without a PC,
+  is not yet tried.
+- Until the PIN is chosen the account keeps the published password; SSH is off in the image.
 - The kernel is a release candidate of Linux 7.4 for the sdm845 (see `fajita-mainline.md` in the sources for what
   does and does not work).
 - What the device zip carries over from Nura's build and what it leaves out is in its report; this release does not
