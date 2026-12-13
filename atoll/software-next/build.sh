@@ -1,17 +1,19 @@
 #!/bin/sh
-# build.sh [OUTDIR]: GNOME Software "next" (the gnome-software-next fork) as Debian packages, built from a pinned
-# commit with the fork's own packaging (build-aux/debian, via its .gitlab-ci/build-deb.sh) against Debian sid. Runs as
-# root INSIDE a debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by
-# default) gets the .debs and the source tarball (the GPL asks for the corresponding source).
+# build.sh [OUTDIR]: GNOME Software "next" (atoll-os/gnome-software, Atoll's fork of gnome-software-next) as Debian
+# packages, built from a pinned commit with the fork's own packaging (build-aux/debian, via its
+# .gitlab-ci/build-deb.sh) against Debian sid. Runs as root INSIDE a debian:sid container, for the container's
+# architecture (arm64 or amd64); see README.md. OUTDIR (./out by default) gets the .debs and the source tarball (the
+# GPL asks for the corresponding source).
 # Settings: JOBS (the container's cores).
 set -eu
 
-# the fork's `next` branch at COMMIT (committed COMMIT_DATE); VERSION is what its build-deb.sh then makes of it:
-# Debian's version from build-aux/debian/changelog plus +next<commit time>
-URL=https://gitlab.gnome.org/user_c1a5830a/gnome-software-next.git
-COMMIT=e87f8d8b2ee28b9753087e0711e57d812cc791d0
-COMMIT_DATE=2026-11-30
-VERSION=51.0-1+next202611301428
+# the fork's `atoll-51` branch (gnome-software-next's `next` plus the commits in its PATCHES.md) at COMMIT (committed
+# COMMIT_DATE); VERSION is what its build-deb.sh then makes of it: Debian's version from build-aux/debian/changelog
+# plus +next<commit time>
+URL=https://github.com/atoll-os/gnome-software.git
+COMMIT=5b2ad676f755ad657d98471cacc13aaa62e25e95
+COMMIT_DATE=2026-12-13
+VERSION=51.1-1+next202612130119
 
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
