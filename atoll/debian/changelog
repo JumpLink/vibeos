@@ -1,3 +1,15 @@
+atoll (0.1.16) unstable; urgency=medium
+
+  * mobile-shell: 51.2.mobile.8-0+atoll8 builds atoll-51 at 6c3f17589,
+    which merges "authPrompt: Stop the PIN dots' loading animation when
+    they are destroyed" (#5). The unlock dialog destroyed the dots while
+    their animation still repeated, and its next run threw "digit is
+    null", once at every unlock with a PIN (6T, +atoll7, 2026-12-13).
+  * tests: pin-indicator.sh destroys the dots during their animation and
+    checks that its timeout is gone.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 18:45:00 +0100
+
 atoll (0.1.15) unstable; urgency=medium
 
   * mobile-shell: atoll-mobile-shell 51.2.mobile.8-0+atoll6 builds
