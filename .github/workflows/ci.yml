@@ -58,6 +58,8 @@ jobs:
         run: sh atoll/tests/journald.sh "$(ls atoll-session_*_all.deb)"
       - name: alarms.sh on the package (VibeOS Clock's alarms into GNOME Clocks, once)
         run: sh atoll/tests/alarms.sh "$(ls atoll-session_*_all.deb)"
+      - name: vibe-login.sh on the package (Vibe skipped at the atoll session's start)
+        run: sh atoll/tests/vibe-login.sh "$(ls atoll-session_*_all.deb)"
       - name: branding.sh on the packages
         run: sh atoll/tests/branding.sh --deb "$(ls atoll-branding_*_all.deb)" "$(ls atoll-os-release_*_all.deb)"
       - name: try-session.sh on the package's helper

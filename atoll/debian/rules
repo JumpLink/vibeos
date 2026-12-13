@@ -22,6 +22,12 @@ override_dh_auto_build:
 	cp password/atoll-set-own-password.pam build/pam/atoll-set-own-password
 	rsvg-convert -w 256 -h 256 branding/atoll-logo.svg -o build/logo.png
 
+# the drop-in's directory carries systemd's \x2d for the dash in vibeos.Agent-login, which a .install line would read
+# as a glob escape
+execute_after_dh_install:
+	install -D -m 644 session/vibe-login.conf \
+		'debian/atoll-session/usr/lib/systemd/user/app-vibeos.Agent\x2dlogin@autostart.service.d/50-atoll.conf'
+
 override_dh_clean:
 	dh_clean
 	rm -rf debian/locale build

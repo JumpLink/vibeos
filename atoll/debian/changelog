@@ -1,3 +1,18 @@
+atoll (0.1.14) unstable; urgency=medium
+
+  * session: Vibe no longer starts with the atoll session. vibeos-vibe's
+    autostart entry opened Vibe's introduction on the first login after
+    the 0.2.0-preview1-rc1 install on the 6T (2026-12-13), and it keeps
+    Vibe running in the background while Announce calls is on. A drop-in
+    on app-vibeos.Agent\x2dlogin@autostart.service skips the unit while
+    gnome-session@atoll.target is active or activating, as 50-atoll.conf
+    does for vibeos-clock-alarms; VibeOS's own session keeps Vibe at its
+    start, and Vibe stays in the app grid. Calls are not announced in the
+    atoll session until Lotsman takes that over.
+  * tests: vibe-login.sh checks the drop-in's place and its condition.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 01:20:00 +0100
+
 atoll (0.1.13) unstable; urgency=medium
 
   * mobile-shell: atoll-mobile-shell 51.2.mobile.8-0+atoll5 adds VibeOS's
