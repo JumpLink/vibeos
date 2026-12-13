@@ -13,6 +13,13 @@ atoll (0.1.16) unstable; urgency=medium
     the login keyring through atoll-keyring-rekey, as firstpin.js does.
     Nothing runs it yet. tests/initial-setup-password.sh checks it with
     stand-ins.
+  * initial-setup: gnome-initial-setup 51.1-2+atoll2 builds the fork's
+    atoll-51 at 83cd86125, with a stamp of its own, new-user pages for the
+    existing user, the vendor password program and the new mobile network
+    page (#5): the SIM PIN with the attempts left, and mobile data on or
+    off through the SIM's gsm connection. The build adds mm-glib and turns
+    the page on; CI runs all four of the fork's tests on the installed
+    deb. Atoll does not turn existing-user mode on yet.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 18:45:00 +0100
 

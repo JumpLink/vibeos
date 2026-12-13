@@ -9,10 +9,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-initial-setup.git
-COMMIT=14247cd3e186e68d25624b5348fd61e7cd3bf8d2
+COMMIT=83cd86125121a8aa0b995c46d7a8a062f9444fd7
 DEBIAN=51.1-2
 DEBIAN_SHA=63f5d6c2915029ea1ad874970c51a13f71c071cb8d3cd95919c7964f22269b29
-VERSION=51.1-2+atoll1
+VERSION=51.1-2+atoll2
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
@@ -55,11 +55,20 @@ want=$(printf '%s\n' debian/keyboard-Set-debian-keyboard-config.patch \
 [ "$(cat debian/patches/series 2> /dev/null)" = "$want" ] ||
 	{ echo "Debian patches $DEBIAN differ from the two this build expects: look" >&2; exit 1; }
 
+# the fork's mobile network page needs mm-glib, which Debian's packaging does not build with: add it, and turn the
+# page on so a missing library fails the build instead of dropping the page
+sed -i 's/^ libnm-dev,$/&\n libmm-glib-dev,/' debian/control
+grep -q '^ libmm-glib-dev,$' debian/control || { echo "debian/control: no libnm-dev line" >&2; exit 1; }
+sed -i 's/^\t\t\$(PARENTAL_CONTROL)$/\t\t-Dmobile_network=enabled \$(PARENTAL_CONTROL)/' debian/rules
+grep -q -- '-Dmobile_network=enabled' debian/rules || { echo "debian/rules: no configure line" >&2; exit 1; }
+
 # Atoll's changelog entry
 {
 	printf 'gnome-initial-setup (%s) unstable; urgency=medium\n\n' "$VERSION"
-	printf '  * Atoll: built from atoll-os/gnome-initial-setup (PATCHES.md); vendor.conf\n'
-	printf '    can turn existing-user mode back on.\n\n'
+	printf '  * Atoll: built from atoll-os/gnome-initial-setup (PATCHES.md): vendor.conf\n'
+	printf '    can turn existing-user mode back on, with a stamp of its own, new-user\n'
+	printf '    pages and a vendor password program; a mobile network page (SIM PIN,\n'
+	printf '    mobile data), built with mm-glib.\n\n'
 	printf ' -- Pascal Garber <pascal@artandcode.studio>  %s\n\n' "$(date -u -R -d "@$sde")"
 	cat debian/changelog
 } > debian/changelog.new
@@ -76,6 +85,8 @@ ls "$W"/gnome-initial-setup_"${VERSION}"_*.deb > /dev/null ||
 	{ echo "no gnome-initial-setup_$VERSION deb" >&2; exit 1; }
 dpkg-deb -c "$W"/gnome-initial-setup_"${VERSION}"_*.deb | grep ' ./usr/libexec/gnome-initial-setup$' > /dev/null ||
 	{ echo "usr/libexec/gnome-initial-setup is not in the deb" >&2; exit 1; }
+dpkg-deb -f "$W"/gnome-initial-setup_"${VERSION}"_*.deb Depends | grep -q 'libmm-glib0' ||
+	{ echo "the deb does not depend on libmm-glib0: no mobile network page" >&2; exit 1; }
 cp "$W"/gnome-initial-setup_"${VERSION}"_*.deb "$out/"
 log "deb ($arch) in $(( ($(date +%s) - t0) / 60 )) min"
 ls -l "$out"
