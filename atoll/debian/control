@@ -79,7 +79,7 @@ Depends: libpam-modules,
          ${misc:Depends},
 Recommends: gnome-keyring
 Description: PIN changes that keep the login keyring on the account password
- Two helpers the phone's lock screen depends on. The lock screen sends the
+ Helpers the phone's lock screen depends on. The lock screen sends the
  PIN (or password) through PAM, and pam_gnome_keyring unlocks the login
  keyring with it only while the keyring has that same password.
  .
@@ -93,8 +93,11 @@ Description: PIN changes that keep the login keyring on the account password
  atoll-keyring-rekey gives the login keyring the new password through the
  Secret Service.
  .
- Both are copied from VibeOS Settings (vibeos-settings), which GNOME Settings
- replaces, under names that do not collide with its files.
+ atoll-initial-setup-password runs both for the first PIN of a freshly
+ installed phone, from the first-start setup's password page.
+ .
+ The first two are copied from VibeOS Settings (vibeos-settings), which GNOME
+ Settings replaces, under names that do not collide with its files.
 
 Package: atoll-session
 Architecture: all

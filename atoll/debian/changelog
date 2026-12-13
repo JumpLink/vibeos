@@ -7,6 +7,12 @@ atoll (0.1.16) unstable; urgency=medium
     null", once at every unlock with a PIN (6T, +atoll7, 2026-12-13).
   * tests: pin-indicator.sh destroys the dots during their animation and
     checks that its timeout is gone.
+  * password: atoll-initial-setup-password, the program the first-start
+    setup's password page runs (atoll-os/gnome-initial-setup#4,
+    password_command=): the first PIN through atoll-set-own-password, then
+    the login keyring through atoll-keyring-rekey, as firstpin.js does.
+    Nothing runs it yet. tests/initial-setup-password.sh checks it with
+    stand-ins.
 
  -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 18:45:00 +0100
 
