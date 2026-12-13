@@ -1,3 +1,17 @@
+atoll (0.1.15) unstable; urgency=medium
+
+  * mobile-shell: atoll-mobile-shell 51.2.mobile.8-0+atoll6 builds
+    atoll-os/gnome-shell-mobile atoll-51 at ee315c161, which merges
+    "layout: End a held startup in the overview" (#3). A held startup has
+    no startup animation, the step that opens the overview, so the first
+    unlock after the 6T's start came to an empty desktop without the app
+    grid (0.2.0-preview1-rc1, 2026-12-13). The app grid now shows at that
+    unlock.
+  * tests: session-mode.js checks the app grid after the first unlock in
+    GNOME Shell Mobile.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 10:30:00 +0100
+
 atoll (0.1.14) unstable; urgency=medium
 
   * session: Vibe no longer starts with the atoll session. vibeos-vibe's

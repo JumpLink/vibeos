@@ -7,6 +7,7 @@ import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js';
 
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
 const PARTS = ['componentsync', 'keyboardshell', 'displaychange', 'cutout', 'language', 'gc', 'mipmaps', 'framelog',
@@ -91,6 +92,15 @@ export async function run() {
         Main.sessionMode.currentMode);
     await until(() => keyring()?._enabled, 10000);
     check("unlocked: the keyring's prompter is on", keyring()?._enabled === true);
+    // a held startup has no startup animation, the step that opens the overview: the first unlock came to an empty
+    // desktop with no app grid (the 6T, 0.2.0-preview1-rc1, 2026-12-13). Only GNOME Shell Mobile holds the startup
+    if (Main.layoutManager.holdStartup) {
+        const grid = () => Main.overview.visible &&
+            Main.overview._overview?.controls?._stateAdjustment?.value === ControlsState.APP_GRID;
+        await until(grid, 10000);
+        check('unlocked with no window: the app grid is shown', grid(),
+            `overview ${Main.overview.visible}, state ${Main.overview._overview?.controls?._stateAdjustment?.value}`);
+    }
     check('the mode enables shell@atoll and nothing else',
         JSON.stringify(Main.sessionMode.enabledExtensions) === '["shell@atoll"]',
         JSON.stringify(Main.sessionMode.enabledExtensions));
