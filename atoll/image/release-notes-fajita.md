@@ -54,10 +54,11 @@ that fails moves to the known gaps.
 | Mobile data | |
 | One call in and one out, audio both ways | |
 | One SMS in and one out | |
-| Data restored from a backup, file counts match | |
+| Data restored from a backup, file counts match | rc1: yes, all 12 groups of the backup |
 
 | Measured, not needed for the release | Result |
 |---|---|
+| Starts by itself from `boot_a`, without the PC | rc1: yes, SSH answered 40 s after the restart |
 | Boots with `fastboot boot` (boot image only) | rc1: yes, twice with `fastboot reboot-bootloader` between |
 | Suspend and wake | |
 | A photo with one back camera in Snapshot | |
@@ -73,8 +74,9 @@ Calls and SMS use VibeOS's Phone and Messages apps; Atoll's own choices for thos
 
 ## Known gaps
 
-- Installed on one 6T (rc1). Writing the boot image to the boot partition, so the phone starts Atoll without a PC,
+- Installed on one 6T (rc1). The boot image went to the boot partition from the running system; `fastboot flash`
   is not yet tried.
+- The install keeps no copy of the partition table from before it.
 - Until the PIN is chosen the account keeps the published password; SSH is off in the image.
 - The kernel is a release candidate of Linux 7.4 for the sdm845 (see `fajita-mainline.md` in the sources for what
   does and does not work).

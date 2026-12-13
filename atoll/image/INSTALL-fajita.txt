@@ -1,9 +1,8 @@
 Atoll for the OnePlus 6T (fajita)
 =================================
 
-STATUS: installed on one 6T so far (0.2.0-preview1-rc1, 2026-12-13), by the steps below up to "Make it start by
-itself", which is not yet tried. Keep the way back (below) at hand and do not install on a phone you cannot afford to
-wipe.
+STATUS: installed on one 6T so far (0.2.0-preview1-rc1, 2026-12-13), by the steps below, "Make it start by itself"
+from the running system. Keep the way back (below) at hand and do not install on a phone you cannot afford to wipe.
 
 What you need
 -------------
@@ -85,11 +84,18 @@ the 6T (image/nura/fajita-mainline.md in the sources says why).
 
 Make it start by itself
 -----------------------
-Not yet tried. Until this step Atoll starts only from the PC. With Atoll running once, put the phone in bootloader
-mode (step 1, or "fastboot reboot-bootloader" if the last start was a "fastboot boot") and write the boot image:
+Until this step Atoll starts only from the PC. Tried once, on rc1: with Atoll running, copy the boot image onto the
+phone (scp works once SSH is on, see "First login") and, on the phone, as root:
+  dd if=atoll-VERSION-device-fajita-boot.img of=/dev/disk/by-partlabel/boot_a bs=1M conv=fsync
+  sync; echo 3 > /proc/sys/vm/drop_caches
+Before you restart, check what boot_a now holds: as many bytes as the image has, with the image's sha256:
+  head -c $(stat -c %s atoll-VERSION-device-fajita-boot.img) /dev/disk/by-partlabel/boot_a | sha256sum
+Then restart. On rc1 the phone started Atoll by itself, and SSH answered 40 seconds after the restart. dtbo_a keeps
+its zeros. Until then boot_a held LineageOS's boot.img: keep that file, it is the way back to the recovery.
+From the PC instead (not yet tried): bootloader mode (step 1, or "fastboot reboot-bootloader" if the last start was a
+"fastboot boot"), then
   fastboot flash boot_a atoll-VERSION-device-fajita-boot.img
   fastboot reboot
-dtbo_a keeps its zeros. Keep LineageOS's boot.img: it is the way back to the recovery.
 
 First login
 -----------
@@ -101,11 +107,10 @@ Settings > Network and internet > SSH turns it on.
 
 The way back
 ------------
-- The partition table from before the install is kept in the system: /var/lib/vibeos/install/gpt-before.bin and
-  gpt-before.txt (the .txt says the dd lines that put it back, with a sha256 to check first). Copy both to your PC
-  while Atoll still runs.
-- When you chose the boot partition in step 6 (not "nowhere"), the device zip saved the partition it replaced first,
-  once, to /var/lib/vibeos/device/backup/ (boot_a.img or boot_b.img, with its sha256). Copy that to the PC too.
+- These steps keep no copy of the partition table from before the install: on rc1's 6T /var/lib/vibeos/install does
+  not exist. To have one, save the table yourself before step 4 (not described here yet).
+- The device zip saves the boot partition it replaces only when you choose it in step 6; with "nowhere" it saves
+  nothing. boot_a holds LineageOS's boot.img until "Make it start by itself", so that file is the copy.
 - LineageOS Recovery comes back as in steps 1 to 3: LineageOS's boot.img to boot_a, its dtbo.img to dtbo_a, then
   "Recovery mode" in the fastboot menu. That works whether Atoll starts or not.
 - To return to LineageOS (not yet tried): in its recovery choose "Factory reset", "Format data", then install
