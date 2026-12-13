@@ -1,8 +1,8 @@
 #!/bin/sh
-# build.sh [OUTDIR]: GNOME Initial Setup (the atoll-os/gnome-initial-setup fork) as a Debian package, built from a pinned
-# commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root INSIDE a debian:sid
-# container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by default) gets the .deb
-# and the source tarball (the GPL asks for the corresponding source).
+# build.sh [OUTDIR]: GNOME Initial Setup (the atoll-os/gnome-initial-setup fork) as a Debian package, built from a
+# pinned commit with Debian's own packaging of the same upstream release, against Debian sid. Runs as root INSIDE a
+# debian:sid container, for the container's architecture (arm64 or amd64); see README.md. OUTDIR (./out by default)
+# gets the .deb and the source tarball (the GPL asks for the corresponding source).
 # Settings: JOBS (the container's cores).
 set -eu
 
@@ -14,7 +14,6 @@ DEBIAN=51.1-2
 DEBIAN_SHA=63f5d6c2915029ea1ad874970c51a13f71c071cb8d3cd95919c7964f22269b29
 VERSION=51.1-2+atoll1
 
-here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"
 out=$(cd "${1:-out}" && pwd)
@@ -44,14 +43,17 @@ tar -C "$W/tar" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$sde" 
 	xz -T0 > "$out/gnome-initial-setup_$VERSION.orig.tar.xz"
 
 # Debian's packaging of the same release
-curl -fsSL -o "$W/debian.tar.xz" "https://deb.debian.org/debian/pool/main/g/gnome-initial-setup/gnome-initial-setup_$DEBIAN.debian.tar.xz"
+curl -fsSL -o "$W/debian.tar.xz" \
+	"https://deb.debian.org/debian/pool/main/g/gnome-initial-setup/gnome-initial-setup_$DEBIAN.debian.tar.xz"
 echo "$DEBIAN_SHA  $W/debian.tar.xz" | sha256sum -c -
 cd "$src"
 rm -rf debian
 tar -xf "$W/debian.tar.xz" -C "$src"
 # Debian's two quilt patches apply to the fork and stay; any other series is a new Debian revision: look at it first
-want=$(printf '%s\n' debian/keyboard-Set-debian-keyboard-config.patch debian/Revert-data-Explicitly-pull-the-secret-service-into-the-s.patch)
-[ "$(cat debian/patches/series 2> /dev/null)" = "$want" ] || { echo "Debian patches $DEBIAN differ from the two this build expects: look" >&2; exit 1; }
+want=$(printf '%s\n' debian/keyboard-Set-debian-keyboard-config.patch \
+	debian/Revert-data-Explicitly-pull-the-secret-service-into-the-s.patch)
+[ "$(cat debian/patches/series 2> /dev/null)" = "$want" ] ||
+	{ echo "Debian patches $DEBIAN differ from the two this build expects: look" >&2; exit 1; }
 
 # Atoll's changelog entry
 {
@@ -70,7 +72,8 @@ s=$(date +%s)
 dpkg-buildpackage -b -uc -us > "$W/build.txt" 2>&1 || { tail -60 "$W/build.txt" >&2; exit 1; }
 log "built in $(( ($(date +%s) - s) / 60 )) min"
 
-ls "$W"/gnome-initial-setup_"${VERSION}"_*.deb > /dev/null || { echo "no gnome-initial-setup_$VERSION deb" >&2; exit 1; }
+ls "$W"/gnome-initial-setup_"${VERSION}"_*.deb > /dev/null ||
+	{ echo "no gnome-initial-setup_$VERSION deb" >&2; exit 1; }
 dpkg-deb -c "$W"/gnome-initial-setup_"${VERSION}"_*.deb | grep ' ./usr/libexec/gnome-initial-setup$' > /dev/null ||
 	{ echo "usr/libexec/gnome-initial-setup is not in the deb" >&2; exit 1; }
 cp "$W"/gnome-initial-setup_"${VERSION}"_*.deb "$out/"
