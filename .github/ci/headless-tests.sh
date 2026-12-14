@@ -24,7 +24,7 @@ set -u
 cd "$(dirname "$0")/../.."
 
 EXTENSION="auth-prompt back-probe mic-prompt touch-claim"
-IMAGE="dtbo-test hexagonrpcd-limit-test libcamera-fajita-test mm-terse-test mutter-patches-marker-test
+IMAGE="dtbo-test hexagonrpcd-limit-test libcamera-fajita-08-test mm-terse-test mutter-patches-marker-test
 nm-own-bearer-test part-test splash-upgrade-test unpack-test usbnet-test wipe-test"
 
 passed=0 skipped=0 failed=""
