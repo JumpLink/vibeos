@@ -6,5 +6,5 @@
 # modemmanager is not here on purpose: +surya3+fajita7 lacks +surya12's 0006 (a 6T whose modem came up
 # "failed: sim-missing" after a reboot), and VibeOS's pull request #65 (+surya13) merges both sets. It goes in as
 # one line when that build is in VibeOS's tree.
-libcamera 0.7.2-1 0.7.2-1+surya21+fajita14 libcamera/0.7.2-1+surya21+fajita14 b162125bb8d26641b3b71ed32d344a06ae7fb4e732043db7a081615ffd039983
+libcamera 0.8.0-4 0.8.0-4+atoll1 libcamera/0.8.0-4+atoll1 76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
 network-manager 1.58.1-1 1.58.1-1+fajita1 network-manager/1.58.1-1+fajita1 4019446cd3e731da0fe8e45aecde9da2113666072d4d6f80f080dd2cb5135ade
