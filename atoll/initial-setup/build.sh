@@ -9,10 +9,10 @@ set -eu
 # the fork's atoll-51 branch at COMMIT: upstream 51.1 plus PATCHES.md's commits. DEBIAN is the Debian version of that
 # upstream release, whose debian/ directory (sha256 DEBIAN_SHA) is used; VERSION is DEBIAN plus +atollN
 URL=https://github.com/atoll-os/gnome-initial-setup.git
-COMMIT=f2115851a8e6c0ec53b6d374b8f91f2f2134ca7c
+COMMIT=a56df0f4457812314c6bce1fd29f3d7f37e39a73
 DEBIAN=51.1-2
 DEBIAN_SHA=63f5d6c2915029ea1ad874970c51a13f71c071cb8d3cd95919c7964f22269b29
-VERSION=51.1-2+atoll3
+VERSION=51.1-2+atoll4
 
 [ "$(id -u)" = 0 ] || { echo "build.sh: run as root, in a debian:sid container" >&2; exit 1; }
 mkdir -p "${1:-out}"

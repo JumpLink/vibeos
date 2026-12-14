@@ -24,6 +24,10 @@ atoll (0.1.16) unstable; urgency=medium
     language change in existing-user mode the summary says the next login
     brings it and offers Log Out Now (#6, its test fixed in #7). CI runs
     that test too.
+  * initial-setup: 51.1-2+atoll4 builds atoll-51 at a56df0f4: the mobile
+    network page offers mobile data while ModemManager reports SIM-PIN2 as
+    the lock required (#8). The 6T's modem does that while registered and
+    connected, and the +atoll3 page showed it no switch (6T, 2026-12-14).
 
  -- Pascal Garber <pascal@artandcode.studio>  Sun, 13 Dec 2026 18:45:00 +0100
 
