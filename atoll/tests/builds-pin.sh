@@ -1,7 +1,7 @@
 #!/bin/sh
 # atoll-builds.pref against apt's own resolver (apt-get -s in made-up roots: nothing installed, no root, no network):
 # Atoll's archive wins over Debian's newer versions and over VibeOS's 1001 pin for the packages the file names, and
-# for no others.
+# for no others; VibeOS's own packages stay at the version installed.
 #
 # builds-pin.sh [DIR]  DIR has atoll-builds.pref (archive/ next to tests/ by default). VibeOS's vibeos-builds.pref
 #                      comes from VIBEOS_PREF (../../archive/ in the tree by default); where it is not there (a source
@@ -37,7 +37,8 @@ repo() {
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
 	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4
 repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" atoll-session=0.1.3
-repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2
+repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 \
+	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1
 mkdir -p "$t/lists/partial"
 for n in debian atoll vibeos; do printf 'deb [trusted=yes] file:%s ./\n' "$t/repo-$n"; done > "$t/sources.list"
 
@@ -103,6 +104,15 @@ want "Debian's newer mutter installed: back to VibeOS's build" "$(upgrade mu-deb
 root mu-nopref; status mu-nopref install libmutter-51-0 51.0-3+gp2
 want "mutter without the file: Debian's 51.0-4 (why the pin)" "$(upgrade mu-nopref)" "libmutter-51-0 51.0-4;"
 
+# VibeOS's own packages: what the phone has stays, nothing newer and nothing new comes from VibeOS's archive
+root vo "$PREF"; status vo install gnome-shell-extension-vibeos 1:0.1.8; status vo install vibeos-launcher 1:0.1.8
+want "VibeOS 0.1.8 installed, the archive offers 0.2.1: it stays at 0.1.8" "$(upgrade vo)" ""
+APT_CONFIG=$t/root-vo/apt.conf apt-get -s -q install libvibeos-speech-1-0 > /dev/null 2>&1 &&
+	bad "a package new from VibeOS's archive installs" || ok "a package new from VibeOS's archive does not install"
+root vo-nopref; status vo-nopref install gnome-shell-extension-vibeos 1:0.1.8; status vo-nopref install vibeos-launcher 1:0.1.8
+want "VibeOS 0.1.8 without the file: 0.2.1 (why the pin)" "$(upgrade vo-nopref)" \
+	"gnome-shell-extension-vibeos 1:0.2.1;vibeos-launcher 1:0.2.1;"
+
 if [ -r "$VIBEOS" ]; then
 	root both "$VIBEOS" "$PREF"; status both install libcamera0.7 0.7.2-1; status both install modemmanager 1.24.2-2
 	status both install network-manager 1.58.1-1
@@ -110,6 +120,8 @@ if [ -r "$VIBEOS" ]; then
 		"libcamera0.7 $LC;modemmanager 1.24.2-2+surya12;network-manager $NM;"
 	root both-mm "$VIBEOS" "$PREF"; status both-mm install modemmanager 1.24.2-2+surya3+fajita7
 	want "ModemManager +fajita7 is not Atoll's to keep: VibeOS's pin decides" "$(upgrade both-mm)" "modemmanager 1.24.2-2+surya12;"
+	root both-vo "$VIBEOS" "$PREF"; status both-vo install vibeos-launcher 1:0.1.8
+	want "with VibeOS's pin too: VibeOS stays at 0.1.8" "$(upgrade both-vo)" ""
 else
 	echo "  skipped: no VibeOS pin at $VIBEOS"
 fi

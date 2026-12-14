@@ -14,3 +14,13 @@ Pin-Priority: 1002
 Package: libmutter-51-0 gir1.2-mutter-51 mutter-common mutter-common-bin
 Pin: version /\+gp[0-9]+$/
 Pin-Priority: 1001
+
+# VibeOS's own packages stay at the release the phone has (Atoll's images carry 0.1.8): Atoll is a distribution of its
+# own, no longer built on VibeOS, and VibeOS from 0.1.9 is licensed for noncommercial use only. A newer VibeOS would
+# also change the extension Atoll's session runs and add packages Atoll does not ship. -1 keeps every version from
+# VibeOS's archive out, so apt neither upgrades what is installed nor installs anything new from there; what is
+# installed stays until Atoll replaces it. VibeOS's builds of Debian packages (WebKitGTK, ModemManager, mutter) are not
+# named here: their pins above and in vibeos-builds.pref decide them until Atoll builds its own.
+Package: vibeos* libvibeos* gnome-shell-extension-vibeos sim-apn libspongy* gir1.2-spongy-1 libtonal* fonts-vibeos-*
+Pin: release o=VibeOS
+Pin-Priority: -1
