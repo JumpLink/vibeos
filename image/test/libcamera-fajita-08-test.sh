@@ -532,6 +532,11 @@ check_tuning() {
 		    END { exit !(t > 0 && t <= 1) }' "$y" ||
 			{ echo "  FAIL: $f.yaml: no relative luminance target in (0, 1]"; n=$((n + 1)); }
 	done
+	# the algorithms register themselves from static constructors that nothing references: linked from a static
+	# library with link_with the linker drops them, and the installed IPA knows no algorithm at all
+	awk '/^mod = shared_module\(/ { on = 1 } on && /link_whole *: *softisp_algo_lib/ { w = 1 } on && /\)$/ { on = 0 }
+	    /^softisp_sources \+= softisp_ipa_algorithms/ { w = 1 } END { exit !w }' "${1:-$S}/src/ipa/softisp/meson.build" ||
+		{ echo "  FAIL: ipa_softisp leaves out the algorithms' objects"; n=$((n + 1)); }
 	return $n
 }
 

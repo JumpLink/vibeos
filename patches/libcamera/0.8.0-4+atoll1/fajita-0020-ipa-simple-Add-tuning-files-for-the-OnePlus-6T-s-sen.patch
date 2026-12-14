@@ -367,9 +367,9 @@ index 755b7ea..31e09ba 100644
  ])
  
 -softisp_sources += softisp_ipa_algorithms
-+# The algorithms register themselves with the module's algorithm factory. A
-+# static library keeps the registration for the tests, which link the
-+# algorithms without the module itself.
++# The algorithms register themselves from static constructors nothing calls,
++# so the module and the tests link the whole library: link_with would let the
++# linker drop every algorithm and the IPA would find none.
 +softisp_algo_lib = static_library('ipa_softisp_algorithms',
 +                                  softisp_ipa_algorithms,
 +                                  name_prefix : '',
@@ -380,7 +380,7 @@ index 755b7ea..31e09ba 100644
                      name_prefix : '',
                      include_directories : [ipa_includes],
                      dependencies : [libcamera_private, libipa_dep],
-+                    link_with : softisp_algo_lib,
++                    link_whole : softisp_algo_lib,
                      install : true,
                      install_dir : ipa_install_dir)
  
