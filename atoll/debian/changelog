@@ -5,10 +5,16 @@ atoll (0.1.17) unstable; urgency=medium
     line client. The engine is VibeOS Dictate's recogniser layer (Moonshine
     and Vosk, MIT, taken from 6f1972ca) behind a descriptor-based
     interface; it builds with meson on its own, so other distributions and
-    a Flatpak can ship it. Nothing calls it yet.
+    a Flatpak can ship it.
   * tests: speech-recognizer.sh runs the service on a bus of its own with
     a test recogniser: results, --once, abort, errors, idle exit and the
     model search path.
+  * mobile-shell: 51.2.mobile.8-0+atoll9 builds atoll-51 at d3b56fb19,
+    which merges the on-screen keyboard's dictation key (#6). The key
+    shows when a Speech.Recognizer provider has a model for the layout's
+    language, records with pw-record into it, shows interim text as
+    preedit and commits final results. Measured against atoll-speech's
+    test recogniser on a private bus; not yet with a real model.
 
  -- Pascal Garber <pascal@artandcode.studio>  Mon, 14 Dec 2026 23:30:00 +0100
 
