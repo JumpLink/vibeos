@@ -1,0 +1,45 @@
+.TH ATOLL-SPEECH-RECOGNIZE 1 "2026-12-15" "atoll-speech" "User Commands"
+.SH NAME
+atoll-speech-recognize \- print what an audio file says, through atoll-speech
+.SH SYNOPSIS
+.B atoll-speech-recognize
+.RB [ \-\-lang
+.IR L ]
+.RB [ \-\-model
+.IR ID ]
+.RB [ \-\-once ]
+.RB [ \-\-interim ]
+.I FILE
+.SH DESCRIPTION
+Sends the audio in
+.I FILE
+to the session D-Bus service org.atoll.Speech.Recognizer
+.RB ( atoll-speech )
+and prints each final result on a line of standard output.
+.I FILE
+is a WAV file or raw samples, 16 kHz, mono, signed 16-bit little-endian;
+.B \-
+reads standard input.
+The service is started by D-Bus activation if it is not running.
+.SH OPTIONS
+.TP
+.BI \-\-lang= L
+The language spoken, a BCP 47 tag. Default: the model's first.
+.TP
+.BI \-\-model= ID
+A model identifier from the service's Models property. Default: the service's
+choice for the language.
+.TP
+.B \-\-once
+Stop after the first final result.
+.TP
+.B \-\-interim
+Also print interim results, to standard error.
+.TP
+.BI \-\-abort\-after= N
+Close the results after N lines, as a caller that gives up does (for tests).
+.SH EXIT STATUS
+0 on success; 1 if the call failed or the service reported an error (for
+example no-speech); 2 for a bad argument or an unusable file.
+.SH SEE ALSO
+.BR dbus-daemon (1)

@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.atoll.Speech.Recognizer
+Exec=@libexecdir@/atoll-speech
+@systemd_line@

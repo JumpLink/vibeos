@@ -1,0 +1,4 @@
+option('systemd_user_unit', type: 'boolean', value: true,
+  description: 'Install the systemd user unit and name it in the D-Bus service file')
+option('systemd_user_unit_dir', type: 'string', value: '',
+  description: 'Where the user unit goes (default: <libdir>/systemd/user)')
