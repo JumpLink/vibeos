@@ -2,6 +2,7 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 include /usr/share/dpkg/buildflags.mk
+include /usr/share/dpkg/architecture.mk
 
 %:
 	dh $@
@@ -20,11 +21,15 @@ override_dh_auto_build:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall $(LDFLAGS) -o build/atoll-set-own-password password/atoll-set-own-password.c -lpam
 	mkdir -p build/pam
 	cp password/atoll-set-own-password.pam build/pam/atoll-set-own-password
+	meson setup build/speech speech --prefix=/usr --libexecdir=libexec --libdir=lib/$(DEB_HOST_MULTIARCH) \
+		--buildtype=plain -Dsystemd_user_unit_dir=/usr/lib/systemd/user
+	meson compile -C build/speech
 	rsvg-convert -w 256 -h 256 branding/atoll-logo.svg -o build/logo.png
 
 # the drop-in's directory carries systemd's \x2d for the dash in vibeos.Agent-login, which a .install line would read
 # as a glob escape
 execute_after_dh_install:
+	meson install -C build/speech --no-rebuild --destdir $(CURDIR)/debian/atoll-speech
 	install -D -m 644 session/vibe-login.conf \
 		'debian/atoll-session/usr/lib/systemd/user/app-vibeos.Agent\x2dlogin@autostart.service.d/50-atoll.conf'
 
@@ -41,4 +46,5 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	sh tests/branding.sh branding
 	sh tests/try-session.sh
 	sh tests/password.sh --refusals build/atoll-set-own-password password
+	sh tests/speech-recognizer.sh build/speech/atoll-speech build/speech/atoll-speech-recognize build/speech
 endif

@@ -1,3 +1,17 @@
+atoll (0.1.17) unstable; urgency=medium
+
+  * speech: atoll-speech, the session D-Bus service
+    org.atoll.Speech.Recognizer, and atoll-speech-recognize, its command
+    line client. The engine is VibeOS Dictate's recogniser layer (Moonshine
+    and Vosk, MIT, taken from 6f1972ca) behind a descriptor-based
+    interface; it builds with meson on its own, so other distributions and
+    a Flatpak can ship it. Nothing calls it yet.
+  * tests: speech-recognizer.sh runs the service on a bus of its own with
+    a test recogniser: results, --once, abort, errors, idle exit and the
+    model search path.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Mon, 14 Dec 2026 23:30:00 +0100
+
 atoll (0.1.16) unstable; urgency=medium
 
   * mobile-shell: 51.2.mobile.8-0+atoll8 builds atoll-51 at 6c3f17589,

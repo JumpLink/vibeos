@@ -2,7 +2,24 @@ Source: atoll
 Section: admin
 Priority: optional
 Maintainer: Pascal Garber <pascal@artandcode.studio>
-Build-Depends: debhelper-compat (= 13), gettext, librsvg2-bin, libpam0g-dev, apt <!nocheck>, apt-utils <!nocheck>, gpg <!nocheck>, systemd <!nocheck>, libxml2-utils <!nocheck>, desktop-file-utils <!nocheck>
+Build-Depends: debhelper-compat (= 13),
+ gettext,
+ librsvg2-bin,
+ libpam0g-dev,
+ meson,
+ libglib2.0-dev,
+ libjson-glib-dev,
+ pkgconf,
+ apt <!nocheck>,
+ apt-utils <!nocheck>,
+ gpg <!nocheck>,
+ systemd <!nocheck>,
+ libxml2-utils <!nocheck>,
+ desktop-file-utils <!nocheck>,
+ dbus <!nocheck>,
+ dbus-daemon <!nocheck>,
+ python3 <!nocheck>,
+ libglib2.0-bin <!nocheck>,
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
 Homepage: https://github.com/atoll-os/atoll
@@ -98,6 +115,27 @@ Description: PIN changes that keep the login keyring on the account password
  .
  The first two are copied from VibeOS Settings (vibeos-settings), which GNOME
  Settings replaces, under names that do not collide with its files.
+
+Package: atoll-speech
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+Recommends: vibeos-dictate-de | vibeos-dictate-en
+Description: Speech recognition as a session D-Bus service
+ org.atoll.Speech.Recognizer, the one service the keyboard's microphone key
+ and apps ask to turn speech into text. A caller passes a file descriptor
+ with audio (16 kHz mono 16-bit) and one for the results, and reads JSON
+ lines with interim and final text. Audio and text never go over the bus
+ and never leave the device.
+ .
+ The recognisers are Moonshine and Vosk, loaded at run time from the
+ libraries and models of VibeOS Dictate's packages (vibeos-dictate-moonshine,
+ vibeos-dictate-vosk, vibeos-dictate-de, ...), whose code the service
+ takes. The service starts on the first call (D-Bus activation through a
+ systemd user unit) and ends a minute after the last recognition.
+ .
+ atoll-speech-recognize sends an audio file to the service and prints what
+ it says.
 
 Package: atoll-session
 Architecture: all

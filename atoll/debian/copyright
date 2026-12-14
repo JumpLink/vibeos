@@ -27,6 +27,20 @@ Comment: Copied from VibeOS Settings (apps/settings: vibeos-set-own-password.c,
  renamed; the changes are noted in each file.
 License: GPL-3+
 
+Files: speech/moonshine-api.h
+       speech/speech-library.c
+       speech/speech-models.c
+       speech/speech-models.h
+       speech/speech-moonshine.c
+       speech/speech-recogniser.h
+       speech/speech-vosk.c
+       speech/atoll-speech.c
+Copyright: 2026 pulpoff
+Comment: From VibeOS Dictate at 6f1972ca (apps/dictate/src, the recogniser
+ layer and the turn cutting of dictate-engine.c), renamed and adapted; the
+ changes are noted in each file.
+License: Expat
+
 License: remote-description
  Each remote publishes this file for anyone who adds the remote. It carries
  no licence statement; it holds only the remote's address, title, homepage,
