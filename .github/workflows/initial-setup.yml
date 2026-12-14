@@ -80,21 +80,22 @@ jobs:
       - name: The fork's tests
         # the fork's tests of the pinned commit, against the installed binary: existing-user mode, its pages, the
         # vendor password program and the mobile network page (against python-dbusmock's ModemManager and
-        # NetworkManager, through the accessibility bus). Each writes and removes /etc/gnome-initial-setup/vendor.conf:
-        # Debian's, if any, is put back afterwards
+        # NetworkManager, through the accessibility bus) and the summary's logout after a language change (from an
+        # en_US.UTF-8 session, hence locales-all; gdbus sets up its stand-in for gnome-session). Each writes and
+        # removes /etc/gnome-initial-setup/vendor.conf: Debian's, if any, is put back afterwards
         run: |
           apt-get install -y -qq --no-install-recommends dbus dbus-daemon at-spi2-core gir1.2-atspi-2.0 libgtk-4-bin python3-gi \
-            python3-dbus python3-dbusmock xvfb xdotool > /dev/null
+            python3-dbus python3-dbusmock xvfb xdotool locales-all libglib2.0-bin > /dev/null
           c=$(sed -n 's/^COMMIT=//p' atoll/initial-setup/build.sh)
           mkdir -p /tmp/t
           for f in existing-user-mode.sh existing-user-pages.sh existing-user-password.sh existing-user-password.py \
-            mobile-network-page.sh mobile-network-page.py; do
+            mobile-network-page.sh mobile-network-page.py existing-user-language.sh existing-user-language.py; do
             curl -fsSL -o "/tmp/t/$f" "https://raw.githubusercontent.com/atoll-os/gnome-initial-setup/$c/tests/$f"
           done
           conf=/etc/gnome-initial-setup/vendor.conf
           [ ! -e "$conf" ] || mv "$conf" /tmp/vendor.conf.debian
           rc=0
-          for t in existing-user-mode existing-user-pages existing-user-password mobile-network-page; do
+          for t in existing-user-mode existing-user-pages existing-user-password mobile-network-page existing-user-language; do
             echo "== $t"
             sh "/tmp/t/$t.sh" /usr/libexec/gnome-initial-setup || { echo "FAIL $t"; rc=1; }
             rm -f "$conf"

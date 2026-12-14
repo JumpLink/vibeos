@@ -5,7 +5,8 @@ GNOME Initial Setup from the [atoll-os/gnome-initial-setup](https://github.com/a
 `PATCHES.md`: `vendor.conf` can turn existing-user mode back on (`[existing_user] enabled=true`), which a phone needs,
 as its user comes with the image, with a stamp of its own (`stamp=`), new-user pages for that user (`new_user_pages=`)
 and a vendor program that sets the password (`password_command=`); and a mobile network page that takes the SIM PIN
-and switches mobile data, shown while ModemManager has a modem.
+and switches mobile data, shown while ModemManager has a modem. After a language change in existing-user mode the
+summary says the next login brings it and offers to log out now.
 
 Atoll does not turn existing-user mode on yet: that comes with its `vendor.conf` and a drop-in for the first-login
 service, once the package passed on a phone. Until then the package behaves as Debian's, with the mobile network page
