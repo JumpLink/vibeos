@@ -1,5 +1,12 @@
 atoll (0.1.19) unstable; urgency=medium
 
+  * atoll-session: the clock is set back to timesyncd's saved time when a
+    real-time clock that registers late has set it back. On the 6T,
+    rtc-pm8xxx set 1970 at 9.3 s, after timesyncd had restored the clock,
+    and NTP corrected it at 40 s; TLS failed for everything started in
+    between, so the online accounts' address books were never found.
+    A udev rule for rtc0 starts atoll-clock-after-rtc, which restarts
+    timesyncd when the clock is behind its clock file.
   * speech: atoll-speech's description names Atoll's own speech packages,
     and the service logs a model it does not offer because the library is
     missing, with the package that has it (atoll-speech-moonshine or

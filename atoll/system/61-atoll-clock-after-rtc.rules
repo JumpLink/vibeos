@@ -1,0 +1,3 @@
+# A real-time clock that registers after systemd-timesyncd has restored the clock can set it back (the OnePlus 6T's
+# rtc-pm8xxx sets 1970); atoll-clock-after-rtc.service restores it again.
+ACTION=="add", SUBSYSTEM=="rtc", KERNEL=="rtc0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="atoll-clock-after-rtc.service"

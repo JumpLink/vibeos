@@ -1,0 +1,12 @@
+[Unit]
+Description=Restore the clock after the RTC set it back
+Documentation=file:///usr/libexec/atoll-clock-after-rtc
+DefaultDependencies=no
+After=systemd-timesyncd.service
+Before=shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/var/lib/systemd/timesync/clock
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/atoll-clock-after-rtc

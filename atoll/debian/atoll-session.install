@@ -6,6 +6,9 @@ session/50-mobile.conf usr/lib/systemd/user/org.gnome.Shell@atoll.service.d
 session/50-atoll.conf usr/lib/systemd/user/vibeos-clock-alarms.service.d
 session/atoll-migrate-alarms.service usr/lib/systemd/user
 system/zz-atoll-keep-earlier-boots.conf usr/lib/systemd/journald.conf.d
+system/atoll-clock-after-rtc usr/libexec
+system/atoll-clock-after-rtc.service usr/lib/systemd/system
+system/61-atoll-clock-after-rtc.rules usr/lib/udev/rules.d
 session/apps usr/share/atoll
 session/atoll-hide-replaced-apps usr/libexec
 session/atoll-migrate-alarms usr/libexec
