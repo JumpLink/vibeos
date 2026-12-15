@@ -23,6 +23,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
+import {isHandset} from './chassis.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -37,6 +38,13 @@ import {resetStackLeftovers} from './workspaces.js';
 // VibeOS's modules that need nothing of its look, in the order they start: [name, file in shell@vibeos, make]. make(m)
 // gets the imported module and returns the running part (anything with destroy()). A module that does not load or
 // start is logged and left out; the others run.
+//
+// A part may carry {phoneOnly: true}: it needs a phone, and is left out on a computer (chassis.js says what a handset
+// is). The parts that carry it are the ones whose code is in this tree and whose purpose is a phone's: the keyboard's
+// overlap (keyboardshell), the keyboard's words (wordsuggestions), the bootloader, the session switch, the first PIN
+// and the torch. The parts whose code is not in this tree (the camera hole, the on-screen keyboard's focus, the keys'
+// sounds and haptics) keep running everywhere: their purpose is a phone's, but what they do without one is not known
+// here.
 //
 // Left out, and why:
 // - VibeOS's look, which GNOME Mobile's own UI replaces: home, service (vibeos.Shell takes Home), statusbar, shade,
@@ -58,7 +66,7 @@ const PARTS = [
     ['componentsync', 'componentsync.js', m => new m.ComponentSync(Main.componentManager, Main.sessionMode)],
     // vibeos.Shell's keyboard members, for apps that make room for the keys themselves (atoll-os/atoll#1). The slides
     // are VibeOS's keyboard/motion.js (pulpoff/vibeos#58) where the installed shell@vibeos has it, else null
-    ['keyboardshell', 'keyboard/motion.js', m => new KeyboardShell(m), {optional: true}],
+    ['keyboardshell', 'keyboard/motion.js', m => new KeyboardShell(m), {optional: true, phoneOnly: true}],
     // the shell's "Keep these display settings?" on the built-in panel, where a finger can answer it
     ['displaychange', 'displaychange.js', m => new m.DisplayChangeOnPanel()],
     // the camera hole, for apps to keep clear of
@@ -94,7 +102,7 @@ const PARTS = [
         purposes: Clutter.InputContentPurpose,
         hints: Clutter.InputContentHintFlags,
         settings: extension.getSettings(),
-    })],
+    }), {phoneOnly: true}],
     // Android's rotation suggestion with auto-rotate off, in GNOME's look (rotationsuggestion.js); only VibeOS's turns.js
     ['rotationsuggestion', 'turns.js', (m, extension) => new RotationSuggestion({
         turns: m,
@@ -104,12 +112,12 @@ const PARTS = [
         makeButton: onTap => new RotationButton(onTap, s => extension.gettext(s)),
     })],
     // Atoll's own, no file of shell@vibeos: "Restart to Bootloader…" in the power menu where the device tree has the mode
-    ['bootloader', null, (m, extension) => new RestartToBootloader({gettext: s => extension.gettext(s)})],
+    ['bootloader', null, (m, extension) => new RestartToBootloader({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: "Switch Session…" in the power menu, between the sessions the phone has (atoll-try-session, by pkexec)
-    ['sessionswitch', null, (m, extension) => new SessionSwitch({gettext: s => extension.gettext(s)})],
+    ['sessionswitch', null, (m, extension) => new SessionSwitch({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: a freshly installed phone asks for a PIN of its own before its lock screen takes the password the
     // image carries (firstpin.js; nothing of it runs on a phone that was upgraded)
-    ['firstpin', null, (m, extension) => new FirstPin({gettext: s => extension.gettext(s)})],
+    ['firstpin', null, (m, extension) => new FirstPin({gettext: s => extension.gettext(s)}), {phoneOnly: true}],
     // Atoll's own: a "Flashlight" tile in GNOME's quick settings where the phone has a torch LED (flashlight.js; VibeOS's
     // tile and state.js findTorch are tied to its look and its State, so the logic is rewritten lean)
     ['flashlight', null, (m, extension) => new Flashlight({
@@ -119,7 +127,7 @@ const PARTS = [
             const id = menu.connect('open-state-changed', (_menu, open) => open && callback());
             return () => menu.disconnect(id);
         },
-    })],
+    }), {phoneOnly: true}],
     // Atoll's own: the power key on a dark screen only wakes the phone (powerkey.js); before stayawake, which has the
     // key only while the panel is on
     ['powerkey', null, () => new PowerKeyWake({
@@ -279,7 +287,12 @@ export default class AtollExtension extends Extension {
         const run = this._run = {};
         this._parts = [];
         this._running = [];
+        this._skipped = [];
         this._started = false;
+        // what this machine is: a handset (the 6T) or a computer. The phone's parts are left out on a computer, and so
+        // is the locked startup: a desktop's user logs in themselves and does not come to a lock screen (chassis.js)
+        const handset = isHandset(this.getSettings());
+        this._handset = handset;
         try {
             // after mutter's prefs have the reset: the tracker lays out again and gives each window its workspace
             resetStackLeftovers(undefined, () => GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -294,13 +307,24 @@ export default class AtollExtension extends Extension {
         // locked first, before anything awaits: a lock that came while the startup animation ran left that animation
         // unfinished, and the startup never completed (Debian's gnome-shell 51 in CI, 2026-12-06); a shell without
         // holdStartup() locks once its startup is complete (lockAtStartup). Fails closed: locked even when nothing of
-        // VibeOS's can be imported
-        const release = holdAtStartup();
-        if (release)
-            lockAtStartup(release);
+        // VibeOS's can be imported. Only on a phone: a computer's session starts unlocked, the way its user left it
+        if (handset) {
+            const release = holdAtStartup();
+            if (release)
+                lockAtStartup(release);
+        }
         const VIBEOS = this.dir.get_parent().get_child('shell@vibeos').get_uri();
+        // the parts that need a phone are not even imported on a computer
+        const wanted = [];
+        for (const part of PARTS) {
+            const [name, , , {phoneOnly} = {}] = part;
+            if (phoneOnly && !handset)
+                this._skipped.push(name);
+            else
+                wanted.push(part);
+        }
         // imported together, each started as soon as it and the ones before it are in: componentsync waits for none
-        const imports = PARTS.map(([name, file, , {optional} = {}]) => file === null ? Promise.resolve(null) :
+        const imports = wanted.map(([name, file, , {optional} = {}]) => file === null ? Promise.resolve(null) :
             import(`${VIBEOS}/${file}`).catch(e => {
                 if (optional) {
                     console.log(`Atoll: no ${file} in shell@vibeos (${e.message})`);
@@ -309,7 +333,7 @@ export default class AtollExtension extends Extension {
                 console.error(`Atoll: ${name}: cannot import ${VIBEOS}/${file}: ${e}`);
                 return undefined;
             }));
-        for (const [i, [name, , make]] of PARTS.entries()) {
+        for (const [i, [name, , make]] of wanted.entries()) {
             const module = await imports[i];
             // disable() may have run while the import was pending, and enable() again after it
             if (this._run !== run)
@@ -326,6 +350,9 @@ export default class AtollExtension extends Extension {
         this._started = true;
         console.log(`Atoll: ${this._running.length} of ${PARTS.length} parts running: ${this._running.join(' ')} ` +
             `(${GLib.get_monotonic_time()})`);
+        if (this._skipped.length)
+            console.log(`Atoll: ${this._skipped.length} of ${PARTS.length} parts skipped (not a handset): ` +
+                `${this._skipped.join(' ')}`);
     }
 
     disable() {
@@ -338,6 +365,7 @@ export default class AtollExtension extends Extension {
             part.destroy();
         this._parts = [];
         this._running = [];
+        this._skipped = [];
         this._started = false;
     }
 }

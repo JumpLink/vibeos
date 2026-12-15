@@ -10,6 +10,8 @@
 #   shell_run SCRIPT [CMD]  the shell with SCRIPT (copied to $t) as its automation script; CMD, if given, runs on the
 #                           shell's session bus before the shell starts (a shell snippet, may start background jobs)
 #   shell_report            the automation script's TEST lines; fails unless it said ALL PASSED
+# ATOLL_TEST_CHASSIS, if set, is handed to the shell in its own environment: the chassis the test set (the shell runs
+# under env -i, so it gets nothing else).
 t=
 bus=
 gdm=
@@ -55,6 +57,7 @@ shell_run() {
 		XDG_CONFIG_HOME="$t/config" XDG_CACHE_HOME="$t/cache" XDG_CURRENT_DESKTOP=GNOME XDG_DATA_DIRS="$t/share:/usr/local/share:/usr/share" \
 		GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$t/schemas${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}" \
 		LANG=C.UTF-8 NO_AT_BRIDGE=1 GTK_A11Y=none GIO_USE_VFS=local \
+		${ATOLL_TEST_CHASSIS:+ATOLL_TEST_CHASSIS="$ATOLL_TEST_CHASSIS"} \
 		DBUS_SYSTEM_BUS_ADDRESS="unix:path=$t/run/system_bus" \
 		dbus-run-session -- sh "$t/start.sh" timeout -k 10 "${SHELL_TIMEOUT:-600}" "$shell" --headless --wayland \
 		--no-x11 --mode=atoll --virtual-monitor "${SHELL_MONITOR:-1080x2340}" --automation-script "$t/$(basename "$1")" \

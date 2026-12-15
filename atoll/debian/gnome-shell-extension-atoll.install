@@ -15,4 +15,5 @@ shell-atoll/stayawake.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawaketoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/icons/atoll-stay-awake-symbolic.svg usr/share/gnome-shell/extensions/shell@atoll/icons
 shell-atoll/firstpin.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/chassis.js usr/share/gnome-shell/extensions/shell@atoll
 schemas/org.gnome.shell.extensions.atoll.gschema.xml usr/share/glib-2.0/schemas

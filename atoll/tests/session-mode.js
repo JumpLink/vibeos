@@ -14,6 +14,22 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 const PARTS = ['componentsync', 'keyboardshell', 'displaychange', 'cutout', 'language', 'gc', 'mipmaps', 'framelog',
     'oskfocus', 'sounds', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader', 'sessionswitch',
     'firstpin', 'flashlight', 'powerkey', 'stayawake'];
+// the parts that need a phone ({phoneOnly: true} in shell-atoll/extension.js): they are left out on a computer
+const PHONE_ONLY = ['keyboardshell', 'wordsuggestions', 'bootloader', 'sessionswitch', 'firstpin', 'flashlight'];
+
+// the chassis of this machine, as the extension read it: hostname1's Chassis property. A machine that cannot be asked
+// is a handset (the 6T), so every part runs.
+function chassisOf() {
+    try {
+        const reply = Gio.DBus.system.call_sync('org.freedesktop.hostname1', '/org/freedesktop/hostname1',
+            'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', ['org.freedesktop.hostname1', 'Chassis']), new GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NONE, 2000, null);
+        return reply.deepUnpack()[0].deepUnpack();
+    } catch {
+        return null;
+    }
+}
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;
@@ -159,9 +175,14 @@ export async function run() {
     check('shell@vibeos is not active', vibeos?.state !== ExtensionState.ACTIVE,
         vibeos ? stateName(vibeos.state) : 'not found');
     await until(() => atoll?.stateObj?._started, 30000);
-    // every part of shell@atoll's table, each loaded from shell@vibeos and started (the test copies the whole extension)
+    // every part of shell@atoll's table, each loaded from shell@vibeos and started (the test copies the whole extension).
+    // The phone's parts are left out on a computer, where they mean nothing (shell-atoll/extension.js)
+    const chassis = chassisOf();
+    const expected = chassis === 'desktop' || chassis === 'laptop' ?
+        PARTS.filter(name => !PHONE_ONLY.includes(name)) : PARTS;
     const running = JSON.stringify(atoll?.stateObj?._running ?? []);
-    check("shell@atoll runs all its parts", running === JSON.stringify(PARTS), running);
+    check('shell@atoll runs the parts of this machine', running === JSON.stringify(expected),
+        `${running} for ${JSON.stringify(expected)} (chassis ${chassis})`);
     say(failures ? `${failures} FAILED` : 'ALL PASSED');
     Meta.exit(failures ? Meta.ExitCode.ERROR : Meta.ExitCode.SUCCESS);
 }

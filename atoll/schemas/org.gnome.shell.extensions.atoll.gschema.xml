@@ -11,5 +11,16 @@
       <summary>Word suggestions</summary>
       <description>Show word suggestions in the on-screen keyboard's strip.</description>
     </key>
+    <key name="chassis" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="handset"/>
+        <choice value="desktop"/>
+        <choice value="laptop"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Chassis</summary>
+      <description>What this machine is taken to be. "auto" asks logind for the chassis (org.freedesktop.hostname1's Chassis), and a machine that does not answer is taken to be a handset. "handset" and "desktop" say it instead, for a machine whose chassis is not what it should be.</description>
+    </key>
   </schema>
 </schemalist>

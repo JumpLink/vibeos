@@ -56,6 +56,8 @@ jobs:
         run: sh atoll/tests/powerkey.sh
       - name: schema.sh (shell@atoll's GSettings schema)
         run: sh atoll/tests/schema.sh
+      - name: chassis.sh (shell@atoll's chassis, the phone's parts on a computer)
+        run: sh atoll/tests/chassis.sh
       - name: password.sh on the package (the helpers against PAM and gnome-keyring, in this throw-away container)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/password.sh --deb "$(ls atoll-password_*.deb)"
       - name: initial-setup-password.sh on the package (the first-start setup's PIN program, with stand-ins)
@@ -102,6 +104,12 @@ jobs:
           # GNOME Shell has a lock screen, which Atoll's session starts on, only on a systemd system
           mkdir -p /run/systemd/seats
           sh atoll/tests/session-mode.sh
+      - name: "desktop-mode.sh (GNOME Shell in the atoll mode on a computer: the phone's parts are left out)"
+        run: |
+          # GNOME Shell has a lock screen, which Atoll's session starts on, only on a systemd system
+          mkdir -p /run/systemd/seats
+          sh atoll/tests/desktop-mode.sh desktop
+          sh atoll/tests/desktop-mode.sh laptop
       - name: flatpak-remotes.sh --online
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sh atoll/tests/flatpak-remotes.sh --online
@@ -157,6 +165,10 @@ jobs:
         run: sh atoll/tests/lock-keeps-extension.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-shell.sh
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: desktop-mode.sh (the phone's parts are left out on a computer)
+        run: |
+          sh atoll/tests/desktop-mode.sh desktop /opt/gnome-mobile/bin/gnome-shell
+          sh atoll/tests/desktop-mode.sh laptop /opt/gnome-mobile/bin/gnome-shell
 
   vibeos-packages:
     # VibeOS's source package as Atoll carries it, with every meson test it runs (about 100)
