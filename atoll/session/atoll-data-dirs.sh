@@ -1,5 +1,5 @@
-# Atoll: in the Atoll session only, /usr/share/atoll first in XDG_DATA_DIRS (the apps atoll-hide-replaced-apps hides
-# and shows) and its xdg/ first in XDG_CONFIG_DIRS (the default apps). gnome-session starts through a login shell,
+# Atoll: in the Atoll session only, /usr/share/atoll first in XDG_DATA_DIRS (the GNOME apps atoll-hide-replaced-apps
+# shows) and its xdg/ first in XDG_CONFIG_DIRS (the default apps). gnome-session starts through a login shell,
 # which reads this next to vibeos-data-dirs.sh in either order: /usr/share/vibeos is put right behind ours, so that
 # VibeOS's script has nothing to add in front of it, and when VibeOS's came first ours still goes before it.
 case "${DESKTOP_SESSION:-}:${XDG_SESSION_DESKTOP:-}" in

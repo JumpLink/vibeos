@@ -1,10 +1,10 @@
 #!/bin/sh
 # The Atoll session's app lists: for every role of /usr/share/atoll/apps that is switched to a GNOME app, while GNOME's
-# app is installed, VibeOS's app is hidden and GNOME's shown. All of it lives in /usr/share/atoll, which
-# /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS (and its xdg/ in XDG_CONFIG_DIRS) in the Atoll session
-# only; the VibeOS session never sees it.
+# app is installed, GNOME's app is shown and opens the role's file types. VibeOS's app stays in the app grid next to
+# it, so that what is still VibeOS's can be seen until it is replaced or removed (the name is from when it was
+# hidden). All of it lives in /usr/share/atoll, which /etc/profile.d/atoll-data-dirs.sh puts first in XDG_DATA_DIRS
+# (and its xdg/ in XDG_CONFIG_DIRS) in the Atoll session only; the VibeOS session never sees it.
 #
-#   applications/vibeos.X.desktop  a copy of VibeOS's entry with NoDisplay=true (the launcher skips it)
 #   applications/org.gnome.X.desktop  a plain copy of GNOME's entry: VibeOS hides it with a NoDisplay copy of its own
 #                                  in /usr/share/vibeos/applications, and ours is found first
 #   applications/mimeinfo.cache    the plain copies' file types, as update-desktop-database writes it (GLib takes an
@@ -38,17 +38,6 @@ put() {
 	if [ -f "$1" ] && cmp -s "$1.new" "$1"; then rm -f "$1.new"; else mv -f "$1.new" "$1"; fi
 }
 
-# FILE with NoDisplay=true in its [Desktop Entry] group (any NoDisplay it had there dropped); the other groups (its
-# actions) as they are
-hide() {
-	printf '%s\n' "$PREFIX, hidden copy of $1"
-	awk '
-		/^\[/ { entry = ($0 == "[Desktop Entry]"); print; if (entry) print "NoDisplay=true"; next }
-		entry && /^[ \t]*NoDisplay[ \t]*=/ { next }
-		{ print }
-	' "$1"
-}
-
 clear=false
 [ "${1:-}" = --clear ] && clear=true
 
@@ -56,7 +45,7 @@ ROWS=
 if ! $clear && [ -f "$TABLE" ]; then
 	ROWS=$(sed 's/#.*//' "$TABLE" | awk '$2 == "switch" && NF >= 6')
 fi
-# PLAN: "plain NAME" and "hide NAME" lines; MIMES: the default-app lines
+# PLAN: "plain NAME" lines; MIMES: the default-app lines
 PLAN=
 MIMES=
 while read -r role state pkg gnome vibeos mimes; do
@@ -64,10 +53,6 @@ while read -r role state pkg gnome vibeos mimes; do
 	[ -f "$APPS/$gnome" ] || continue
 	PLAN="$PLAN
 plain $gnome"
-	if [ -f "$APPS/$vibeos" ]; then
-		PLAN="$PLAN
-hide $vibeos"
-	fi
 	if [ "$mimes" != - ]; then
 		for m in $(echo "$mimes" | tr , ' '); do
 			MIMES="$MIMES
@@ -88,7 +73,6 @@ printf '%s\n' "$PLAN" | while read -r kind name; do
 	mkdir -p "$OUT"
 	case $kind in
 	plain) { printf '%s\n' "$PREFIX, copy of $APPS/$name"; cat "$APPS/$name"; } | put "$dest" ;;
-	hide) hide "$APPS/$name" | put "$dest" ;;
 	esac
 done
 

@@ -1,9 +1,9 @@
 #!/bin/sh
 # apps.sh [--apt]: GNOME's apps in the Atoll session. The role table (session/apps), atoll-apps' Depends in
 # debian/control and the image kit's removal list agree; atoll-hide-replaced-apps on a made-up /usr/share/applications
-# hides VibeOS's app of a switched role, shows GNOME's, writes the default apps, and touches no role that is "later" and
-# no file it did not write; /etc/profile.d/atoll-data-dirs.sh puts /usr/share/atoll first in the Atoll session only, in
-# either order with VibeOS's vibeos-data-dirs.sh. No network.
+# shows GNOME's app of a switched role and leaves VibeOS's shown, writes the default apps, and touches no role that is
+# "later" and no file it did not write; /etc/profile.d/atoll-data-dirs.sh puts /usr/share/atoll first in the Atoll
+# session only, in either order with VibeOS's vibeos-data-dirs.sh. No network.
 # --apt (Debian sid with apt lists): atoll-apps' packages exist, and none needs a package the VibeOS list removes.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -89,17 +89,21 @@ entry Clock vibeos-clock > "$A/vibeos.Clock.desktop"
 entry Weather gnome-weather > "$A/org.gnome.Weather.desktop"
 # Weather: GNOME's app without VibeOS's own installed
 run() { ATOLL_APPS_TABLE=${TBL:-$table} ATOLL_APPS_DIR=$A ATOLL_DATA_DIR=$D sh "$here/../session/atoll-hide-replaced-apps" "$@" 2> "$t/err"; }
+# a hidden copy of VibeOS's Browser, as the script wrote it before VibeOS's apps stayed shown
+printf '# Written by atoll-session (atoll-hide-replaced-apps), hidden copy of x\n[Desktop Entry]\nNoDisplay=true\n' \
+	> "$t/old-hidden"
+mkdir -p "$D/applications" && cp "$t/old-hidden" "$D/applications/vibeos.Browser.desktop"
 run
-check "VibeOS's Browser hidden" "[ \"\$(awk '/^\\[/ {e = (\$0 == \"[Desktop Entry]\")} e && /^NoDisplay=/' '$D/applications/vibeos.Browser.desktop')\" = NoDisplay=true ]"
-check "its action's keys kept" "grep -c '^NoDisplay=false' '$D/applications/vibeos.Browser.desktop' | grep -qx 1"
+check "VibeOS's apps shown: no copy of them, the old hidden one removed" "[ -z \"\$(find '$D' -name 'vibeos.*')\" ]"
 check "GNOME Web a plain copy, not hidden" "grep -qx 'NoDisplay=false' '$D/applications/org.gnome.Epiphany.desktop' && ! grep -q '^NoDisplay=true' '$D/applications/org.gnome.Epiphany.desktop'"
-check "Files: VibeOS's hidden, Nautilus shown" "grep -qx NoDisplay=true '$D/applications/vibeos.Files.desktop' && [ -f '$D/applications/org.gnome.Nautilus.desktop' ]"
-check "Weather shown without a VibeOS Weather to hide" "[ -f '$D/applications/org.gnome.Weather.desktop' ] && [ ! -e '$D/applications/vibeos.Weather.desktop' ]"
-check "Clock: VibeOS's hidden, GNOME Clocks shown" "grep -qx NoDisplay=true '$D/applications/vibeos.Clock.desktop' && [ -f '$D/applications/org.gnome.clocks.desktop' ]"
-check "roles whose GNOME app is not installed make nothing" "[ ! -e '$D/applications/org.gnome.Contacts.desktop' ] && [ ! -e '$D/applications/vibeos.Calculator.desktop' ]"
-check "copies are readable by all" "[ \"\$(stat -c %a '$D/applications/vibeos.Browser.desktop')\" = 644 ]"
+check "its action's keys kept" "grep -c '^NoDisplay=false' '$D/applications/org.gnome.Epiphany.desktop' | grep -qx 2"
+check "Files: Nautilus shown" "[ -f '$D/applications/org.gnome.Nautilus.desktop' ]"
+check "Weather shown" "[ -f '$D/applications/org.gnome.Weather.desktop' ]"
+check "Clock: GNOME Clocks shown" "[ -f '$D/applications/org.gnome.clocks.desktop' ]"
+check "roles whose GNOME app is not installed make nothing" "[ ! -e '$D/applications/org.gnome.Contacts.desktop' ] && [ ! -e '$D/applications/org.gnome.Calculator.desktop' ]"
+check "copies are readable by all" "[ \"\$(stat -c %a '$D/applications/org.gnome.Epiphany.desktop')\" = 644 ]"
 c=$D/applications/mimeinfo.cache
-check "mimeinfo.cache: GNOME Web and Nautilus, not the hidden entries" \
+check "mimeinfo.cache: GNOME Web and Nautilus, not VibeOS's apps" \
 	"grep -qx '\\[MIME Cache\\]' '$c' && grep -qx 'x-scheme-handler/https=org.gnome.Epiphany.desktop;' '$c' && grep -qx 'inode/directory=org.gnome.Nautilus.desktop;' '$c' && ! grep -q vibeos '$c'"
 L=$D/xdg/gnome-mimeapps.list
 check "gnome-mimeapps.list: Epiphany for html, http, https" \
@@ -107,9 +111,9 @@ check "gnome-mimeapps.list: Epiphany for html, http, https" \
 check "gnome-mimeapps.list: Nautilus for folders, and only switched roles" "grep -qx 'inode/directory=org.gnome.Nautilus.desktop;' '$L' && ! grep -qi 'clock\\|text/vcard' '$L'"
 check "gnome-mimeapps.list has its group" "grep -qx '\\[Default Applications\\]' '$L'"
 check "no .new files left" "[ -z \"\$(find '$D' -name '*.new')\" ]"
-before=$(stat -c %i.%Y "$D/applications/vibeos.Browser.desktop")
+before=$(stat -c %i.%Y "$D/applications/org.gnome.Nautilus.desktop")
 sleep 1; run
-check "unchanged when nothing changed" "[ \"\$(stat -c %i.%Y '$D/applications/vibeos.Browser.desktop')\" = '$before' ]"
+check "unchanged when nothing changed" "[ \"\$(stat -c %i.%Y '$D/applications/org.gnome.Nautilus.desktop')\" = '$before' ]"
 sed -i 's/^Name=Web$/Name=Web 2/' "$A/org.gnome.Epiphany.desktop"
 run
 check "made again when GNOME's file changes" "grep -qx 'Name=Web 2' '$D/applications/org.gnome.Epiphany.desktop'"
@@ -118,7 +122,7 @@ run
 check "Contacts switched once installed, its default written" "[ -f '$D/applications/org.gnome.Contacts.desktop' ] && grep -qx 'text/vcard=org.gnome.Contacts.desktop;' '$L'"
 rm "$A/org.gnome.Epiphany.desktop"
 run
-check "back to VibeOS's browser when GNOME Web goes" "[ ! -e '$D/applications/vibeos.Browser.desktop' ] && [ ! -e '$D/applications/org.gnome.Epiphany.desktop' ] && ! grep -q Epiphany '$L' '$c'"
+check "GNOME Web's copy and defaults go with it" "[ ! -e '$D/applications/org.gnome.Epiphany.desktop' ] && ! grep -q Epiphany '$L' '$c'"
 printf '[Desktop Entry]\nName=Mine\n' > "$D/applications/org.gnome.Calculator.desktop"
 entry Calculator gnome-calculator > "$A/org.gnome.Calculator.desktop"
 run

@@ -4,8 +4,9 @@
 #
 # The package column: the app's package (atoll-apps depends on it), then, comma-separated, companions the image keeps too.
 # state "switch": atoll-apps depends on the first package, the image keeps it (image/make-kit.sh), and the Atoll session
-#   hides the VibeOS app and shows GNOME's (atoll-hide-replaced-apps). A role switches when GNOME's app reads the data
-#   VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
+#   shows GNOME's app and opens the role's file types with it (atoll-hide-replaced-apps). The VibeOS app stays shown
+#   next to it until it is removed, so that what is left of VibeOS can be seen. A role switches when GNOME's app reads
+#   the data VibeOS's reads, or VibeOS's keeps none worth a split, and the phone does not need the VibeOS app to work.
 # state "later": stays VibeOS's for now; nothing reads these rows but people and tests/apps.sh.
 #
 # The Browser keeps history and bookmarks in its own files, which GNOME Web does not read: they stay in the VibeOS

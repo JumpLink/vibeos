@@ -1,5 +1,10 @@
 atoll (0.1.19) unstable; urgency=medium
 
+  * atoll-session: the Atoll session no longer hides the VibeOS app of a
+    role switched to a GNOME app. Both are in the app grid until the
+    VibeOS app is removed, so what is left of VibeOS can be seen; the
+    GNOME app still opens the role's file types. The hidden copies an
+    earlier atoll-session wrote are removed on the upgrade.
   * atoll-session: the clock is set back to timesyncd's saved time when a
     real-time clock that registers late has set it back. On the 6T,
     rtc-pm8xxx set 1970 at 9.3 s, after timesyncd had restored the clock,
