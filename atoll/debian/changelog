@@ -36,7 +36,7 @@ atoll (0.1.19) unstable; urgency=medium
     and VibeOS's fix that lays out the overview's controls before a
     gesture reads their boxes (#8): the first swipe up from the lock
     screen failed without it.
-  * mobile-shell: 51.2.mobile.8-0+atoll11 builds atoll-51 at 7eae2df58.
+  * mobile-shell: 51.2.mobile.8-0+atoll11 builds atoll-51 at ed1b24811.
     A collapsed notification group clips its stacked messages below the
     message above them and shows their content only as it expands, and
     the lock screen's stacked messages are translucent like its top
@@ -46,6 +46,10 @@ atoll (0.1.19) unstable; urgency=medium
     goes back to the clock or the keypad deletes the whole PIN (#10):
     every PIN after that went nowhere ("No pending request to
     complete"). tests/unlock-pending.sh checks it.
+    A suspend (the power key) waits for the screen saver's lock-delay
+    as the idle lock does, and on waking the wall clock says whether the
+    delay is over (#11): a suspend locked at once whatever the delay.
+    tests/lock-delay.sh checks it.
 
  -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 18:00:00 +0100
 

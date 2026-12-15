@@ -145,6 +145,8 @@ jobs:
         run: sh atoll/tests/pin-indicator.sh /opt/gnome-mobile/bin/gnome-shell
       - name: unlock-pending.sh
         run: sh atoll/tests/unlock-pending.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: lock-delay.sh
+        run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: keyboard-shell.sh
         run: sh atoll/tests/keyboard-shell.sh /opt/gnome-mobile/bin/gnome-shell
 
