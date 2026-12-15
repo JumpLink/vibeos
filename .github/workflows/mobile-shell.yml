@@ -106,6 +106,8 @@ jobs:
         run: sh atoll/tests/lock-delay.sh /opt/gnome-mobile/bin/gnome-shell
       - name: lockscreen-swipe.sh
         run: sh atoll/tests/lockscreen-swipe.sh /opt/gnome-mobile/bin/gnome-shell
+      - name: lock-keeps-extension.sh
+        run: sh atoll/tests/lock-keeps-extension.sh /opt/gnome-mobile/bin/gnome-shell
 
   release:
     if: github.ref_type == 'tag'
