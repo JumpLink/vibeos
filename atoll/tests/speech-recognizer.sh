@@ -1,10 +1,10 @@
 #!/bin/sh
-# speech-recognizer.sh [SERVICE CLI [DIR]]: atoll-speech, the session D-Bus service org.atoll.Speech.Recognizer, with
+# speech-recognizer.sh [SERVICE CLI [DIR]]: atoll-speech, the session D-Bus service org.atollos.Speech.Recognizer, with
 # its test recogniser (ATOLL_SPEECH_TEST=1: no model, no library, no network), on a session bus of its own
 # (dbus-run-session).
 #
 #   SERVICE, CLI  the built atoll-speech and atoll-speech-recognize (build/speech/ next to tests/ by default)
-#   DIR           where org.atoll.Speech.Recognizer.service is (next to CLI by default; the unpacked package's
+#   DIR           where org.atollos.Speech.Recognizer.service is (next to CLI by default; the unpacked package's
 #                 usr/share/dbus-1/services)
 #
 # Checked: the Models property lists the test model and the models found through $ATOLL_SPEECH_MODEL_PATH and
@@ -71,7 +71,7 @@ if ! ls /usr/lib/vibeos-dictate/libvosk.so /usr/lib/*/atoll-speech/libvosk.so /u
 	: > "$t/mp/vosk-small-fr/conf/model.conf"
 fi
 
-bus_name=org.atoll.Speech.Recognizer
+bus_name=org.atollos.Speech.Recognizer
 dbus_call() { gdbus call --session --dest "$1" --object-path "$2" --method "$3" "${@:4}"; }
 
 # start ENV=VALUE...: the service in the background, until it has its name
@@ -93,8 +93,8 @@ start() {
 }
 
 props() {
-	gdbus call --session --dest $bus_name --object-path /org/atoll/Speech/Recognizer \
-		--method org.freedesktop.DBus.Properties.Get org.atoll.Speech.Recognizer "$1"
+	gdbus call --session --dest $bus_name --object-path /org/atollos/Speech/Recognizer \
+		--method org.freedesktop.DBus.Properties.Get org.atollos.Speech.Recognizer "$1"
 }
 
 echo "the D-Bus service file"
@@ -163,7 +163,7 @@ if ! grep -q 'eins…' "$t/err"; then ok "no interim results without --interim";
 
 rc=0
 "$cli" --model nope "$t/two.raw" >/dev/null 2>"$t/err" || rc=$?
-if [ "$rc" = 1 ] && grep -q 'org.atoll.Speech.Recognizer.Error.UnknownModel' "$t/err"; then
+if [ "$rc" = 1 ] && grep -q 'org.atollos.Speech.Recognizer.Error.UnknownModel' "$t/err"; then
 	ok "an unknown model is a D-Bus error of the call"
 else
 	fail "unknown model: exit $rc, $(cat "$t/err")"
@@ -171,7 +171,7 @@ fi
 
 rc=0
 "$cli" --lang fr "$t/two.raw" >/dev/null 2>"$t/err" || rc=$?
-if [ "$rc" = 1 ] && grep -q 'org.atoll.Speech.Recognizer.Error.LanguageNotSupported' "$t/err"; then
+if [ "$rc" = 1 ] && grep -q 'org.atollos.Speech.Recognizer.Error.LanguageNotSupported' "$t/err"; then
 	ok "a language no model has is a D-Bus error of the call"
 else
 	fail "unsupported language: exit $rc, $(cat "$t/err")"

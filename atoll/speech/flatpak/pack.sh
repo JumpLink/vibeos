@@ -1,6 +1,6 @@
 #!/bin/sh
 # pack.sh FILES OUTDIR ARCH: atoll-speech-<version>-linux-<ARCH>.tar.xz from the files/ directory of a flatpak-builder
-# build of org.atoll.Speech.Recognizer.yml (FILES). <version> is meson.build's. The archive holds one directory,
+# build of org.atollos.Speech.Recognizer.yml (FILES). <version> is meson.build's. The archive holds one directory,
 # atoll-speech/, with the service, the command-line client, the D-Bus interface, the manual page and the licence. It is
 # what the FlatPark package (atoll/speech/flatpark) downloads and unpacks into /app/extra at install time; the service
 # file and the recognisers' libraries come with that package. ARCH is x86_64 or aarch64.
@@ -22,7 +22,7 @@ epoch=${SOURCE_DATE_EPOCH:-$(git -C "$here" log -1 --format=%ct 2>/dev/null || e
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-for f in libexec/atoll-speech bin/atoll-speech-recognize share/dbus-1/interfaces/org.atoll.Speech.Recognizer.xml \
+for f in libexec/atoll-speech bin/atoll-speech-recognize share/dbus-1/interfaces/org.atollos.Speech.Recognizer.xml \
 	share/man/man1/atoll-speech-recognize.1; do
 	[ -f "$files/$f" ] || { echo "pack.sh: $files/$f is missing" >&2; exit 1; }
 	mode=644

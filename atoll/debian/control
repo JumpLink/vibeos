@@ -123,7 +123,7 @@ Depends: ${shlibs:Depends},
 Recommends: atoll-speech-model-de | atoll-speech-model-en | vibeos-dictate-de
             | vibeos-dictate-en
 Description: Speech recognition as a session D-Bus service
- org.atoll.Speech.Recognizer, the one service the keyboard's microphone key
+ org.atollos.Speech.Recognizer, the one service the keyboard's microphone key
  and apps ask to turn speech into text. A caller passes a file descriptor
  with audio (16 kHz mono 16-bit) and one for the results, and reads JSON
  lines with interim and final text. Audio and text never go over the bus

@@ -14,7 +14,7 @@
 #     session asks for one before its lock screen takes the password the image carries
 #   - atoll-password at the version atoll/debian/changelog names, owner of /usr/libexec/atoll-set-own-password,
 #     clean under dpkg --verify, the helper root's and 0755 (what the first-PIN dialog needs)
-#   - atoll-speech at the same version, owner of the D-Bus service org.atoll.Speech.Recognizer, clean under
+#   - atoll-speech at the same version, owner of the D-Bus service org.atollos.Speech.Recognizer, clean under
 #     dpkg --verify (the keyboard's microphone key asks that service)
 #   - the session files of atoll and of VibeOS, and the user's default session as asked
 #   - Atoll's apt source, and the Flathub and FlatPark remotes in the system installation (atoll-flatpak-defaults's
@@ -89,8 +89,8 @@ h=$M/usr/libexec/atoll-set-own-password
 if [ -x "$h" ] && [ "$(stat -c '%a %u %g' "$h")" = "755 0 0" ]; then ok "the helper at /usr/libexec/atoll-set-own-password, root's, 0755"; else fail "no executable /usr/libexec/atoll-set-own-password as root's 0755"; fi
 V=$(dpkg-query --admindir="$M/var/lib/dpkg" -W -f '${Version}' atoll-speech 2>/dev/null || true)
 if [ "$(status atoll-speech)" = "ii " ] && [ "$V" = "$PW" ]; then ok "atoll-speech $V (the version atoll/debian/changelog names)"; else fail "atoll-speech is not installed at $PW (found: ${V:-none})"; fi
-o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /usr/share/dbus-1/services/org.atoll.Speech.Recognizer.service 2>/dev/null || true)
-if [ "$o" = "atoll-speech: /usr/share/dbus-1/services/org.atoll.Speech.Recognizer.service" ]; then ok "org.atoll.Speech.Recognizer is atoll-speech's"; else fail "org.atoll.Speech.Recognizer.service is owned by \"$o\""; fi
+o=$(dpkg-query --admindir="$M/var/lib/dpkg" -S /usr/share/dbus-1/services/org.atollos.Speech.Recognizer.service 2>/dev/null || true)
+if [ "$o" = "atoll-speech: /usr/share/dbus-1/services/org.atollos.Speech.Recognizer.service" ]; then ok "org.atollos.Speech.Recognizer is atoll-speech's"; else fail "org.atollos.Speech.Recognizer.service is owned by \"$o\""; fi
 v=$(dpkg --root="$M" --admindir="$M/var/lib/dpkg" --verify atoll-speech 2>&1 || true)
 if [ -z "$v" ] && [ "$(status atoll-speech)" = "ii " ]; then ok "dpkg --verify atoll-speech is clean"; else fail "dpkg --verify atoll-speech: ${v:-package missing}"; fi
 if grep -q '^URIs: ' "$M/etc/apt/sources.list.d/atoll.sources" 2>/dev/null; then ok "Atoll's apt source"; else fail "no /etc/apt/sources.list.d/atoll.sources"; fi

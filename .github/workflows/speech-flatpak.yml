@@ -1,6 +1,6 @@
 name: Speech Flatpak
 
-# atoll-speech built in the GNOME SDK for its Flatpak, org.atoll.Speech.Recognizer (atoll/speech/flatpak), on x86_64 and
+# atoll-speech built in the GNOME SDK for its Flatpak, org.atollos.Speech.Recognizer (atoll/speech/flatpak), on x86_64 and
 # aarch64.
 #   pull request  builds it and runs tests/speech-recognizer.sh in the SDK against the built programs
 #   tag pkg/atoll-speech/<version>   (<version> is atoll/speech/meson.build's) publishes
@@ -42,7 +42,7 @@ jobs:
           v=$(sed -n "s/^  version: '\(.*\)',$/\1/p" atoll/speech/meson.build)
           [ "${GITHUB_REF_NAME#pkg/atoll-speech/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, meson.build $v"; exit 1; }
       - name: Build
-        run: flatpak-builder --disable-rofiles-fuse --force-clean build atoll/speech/flatpak/org.atoll.Speech.Recognizer.yml
+        run: flatpak-builder --disable-rofiles-fuse --force-clean build atoll/speech/flatpak/org.atollos.Speech.Recognizer.yml
       - name: speech-recognizer.sh with the built programs, in the SDK
         run: |
           flatpak build --filesystem="$PWD/atoll:ro" --env=ATOLL_SPEECH_UNIT=none build \
@@ -74,5 +74,5 @@ jobs:
         run: |
           sha256sum * > SHA256SUMS && cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" --latest=false \
-            --notes "atoll-speech, the org.atoll.Speech.Recognizer service and its client, built in the GNOME 51 SDK at $GITHUB_SHA by the Speech Flatpak workflow (atoll/speech/flatpak). The payload of the Flatpak org.atoll.Speech.Recognizer: the recognisers' libraries (Moonshine, Vosk) and the models come from their makers' releases at install time." \
+            --notes "atoll-speech, the org.atollos.Speech.Recognizer service and its client, built in the GNOME 51 SDK at $GITHUB_SHA by the Speech Flatpak workflow (atoll/speech/flatpak). The payload of the Flatpak org.atollos.Speech.Recognizer: the recognisers' libraries (Moonshine, Vosk) and the models come from their makers' releases at install time." \
             *

@@ -4,8 +4,13 @@ atoll (0.1.19) unstable; urgency=medium
     and the service logs a model it does not offer because the library is
     missing, with the package that has it (atoll-speech-moonshine or
     atoll-speech-vosk, no longer VibeOS's names).
+  * speech: the D-Bus service, its object path and the Flatpak id move
+    from org.atoll.Speech.Recognizer to org.atollos.Speech.Recognizer
+    (atollos.org is ours, atoll.org is not). No alias for the old
+    name: the shell's dictation client changes with it. atoll-speech
+    is 0.2.0.
 
- -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 16:00:00 +0100
+ -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 18:00:00 +0100
 
 atoll (0.1.18) unstable; urgency=medium
 

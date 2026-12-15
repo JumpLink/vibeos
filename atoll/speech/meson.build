@@ -1,5 +1,5 @@
 project('atoll-speech', 'c',
-  version: '0.1.0',
+  version: '0.2.0',
   license: 'MIT',
   meson_version: '>= 0.60',
   default_options: ['c_std=gnu11', 'warning_level=2'])
@@ -21,10 +21,10 @@ conf.set_quoted('PACKAGE_VERSION', meson.project_version())
 conf.set_quoted('PKGLIBDIR', pkglibdir)
 config_h = configure_file(output: 'config.h', configuration: conf)
 
-dbus_xml = 'org.atoll.Speech.Recognizer.xml'
+dbus_xml = 'org.atollos.Speech.Recognizer.xml'
 dbus_src = import('gnome').gdbus_codegen('speech-dbus',
   sources: dbus_xml,
-  interface_prefix: 'org.atoll.Speech.',
+  interface_prefix: 'org.atollos.Speech.',
   namespace: 'AtollSpeech')
 
 executable('atoll-speech',
@@ -48,8 +48,8 @@ service = configuration_data()
 service.set('libexecdir', get_option('prefix') / get_option('libexecdir'))
 service.set('systemd_line', systemd_user_unit ? 'SystemdService=atoll-speech.service' : '')
 configure_file(
-  input: 'org.atoll.Speech.Recognizer.service.in',
-  output: 'org.atoll.Speech.Recognizer.service',
+  input: 'org.atollos.Speech.Recognizer.service.in',
+  output: 'org.atollos.Speech.Recognizer.service',
   configuration: service,
   install_dir: get_option('prefix') / get_option('datadir') / 'dbus-1' / 'services')
 

@@ -1,4 +1,4 @@
-/* atoll-speech: the session D-Bus service org.atoll.Speech.Recognizer (org.atoll.Speech.Recognizer.xml).
+/* atoll-speech: the session D-Bus service org.atollos.Speech.Recognizer (org.atollos.Speech.Recognizer.xml).
  *
  * One Recognize call is one worker thread. It reads S16LE mono 16 kHz from the caller's audio fd, cuts the speech into
  * turns by its loudness (a turn ends after TURN_END_MS of quiet; the logic is Dictate's, taken from VibeOS Dictate at
@@ -21,9 +21,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#define BUS_NAME        "org.atoll.Speech.Recognizer"
-#define OBJECT_PATH     "/org/atoll/Speech/Recognizer"
-#define ERROR_PREFIX    "org.atoll.Speech.Recognizer.Error."
+#define BUS_NAME        "org.atollos.Speech.Recognizer"
+#define OBJECT_PATH     "/org/atollos/Speech/Recognizer"
+#define ERROR_PREFIX    "org.atollos.Speech.Recognizer.Error."
 
 #define FRAME           512                                     /* samples looked at at a time (32 ms) */
 #define FRAME_MS        (FRAME * 1000 / SPEECH_RATE)

@@ -1,11 +1,11 @@
-# The release build of atoll-speech for its Flatpak, org.atoll.Speech.Recognizer.
+# The release build of atoll-speech for its Flatpak, org.atollos.Speech.Recognizer.
 #
 # .github/workflows/speech-flatpak.yml builds this in the GNOME SDK and packs the result
 # (atoll/speech/flatpak/pack.sh) into atoll-speech-<version>-linux-<arch>.tar.xz, the download the
 # FlatPark package in atoll/speech/flatpark pins. Built against the runtime that package runs on, so
 # the programs need nothing the runtime lacks. Not an installable app by itself: the recognisers'
 # libraries and the D-Bus service file come with the FlatPark package.
-id: org.atoll.Speech.Recognizer
+id: org.atollos.Speech.Recognizer
 runtime: org.gnome.Platform
 runtime-version: "51"
 sdk: org.gnome.Sdk

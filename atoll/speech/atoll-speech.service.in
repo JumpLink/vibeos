@@ -4,5 +4,5 @@ Documentation=https://github.com/atoll-os/atoll
 
 [Service]
 Type=dbus
-BusName=org.atoll.Speech.Recognizer
+BusName=org.atollos.Speech.Recognizer
 ExecStart=@libexecdir@/atoll-speech

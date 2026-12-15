@@ -171,7 +171,7 @@ for l in de en fr; do
 	if [ "$(wc -c <"$t/$l.raw")" -gt 100000 ]; then ok "espeak-ng spoke the $l sentence"; else fail "no audio for $l"; fi
 done
 
-bus_name=org.atoll.Speech.Recognizer
+bus_name=org.atollos.Speech.Recognizer
 mkdir -p "$t/empty"
 
 # start ENV=VALUE...: the service in the background (no test recogniser), until it has its name
@@ -198,8 +198,8 @@ stop() {
 	pid=
 }
 models() {
-	gdbus call --session --dest $bus_name --object-path /org/atoll/Speech/Recognizer \
-		--method org.freedesktop.DBus.Properties.Get org.atoll.Speech.Recognizer Models
+	gdbus call --session --dest $bus_name --object-path /org/atollos/Speech/Recognizer \
+		--method org.freedesktop.DBus.Properties.Get org.atollos.Speech.Recognizer Models
 }
 
 # expect LANG WORD...: the recognised text of $t/LANG.raw holds one of the words, in any case

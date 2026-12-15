@@ -1,4 +1,4 @@
-/* atoll-speech-recognize: a client of org.atoll.Speech.Recognizer. It sends one audio file (16 kHz mono S16LE: a WAV
+/* atoll-speech-recognize: a client of org.atollos.Speech.Recognizer. It sends one audio file (16 kHz mono S16LE: a WAV
  * file or raw samples; "-" is standard input) to the service and prints each final result on a line. */
 #include "config.h"
 
@@ -202,7 +202,7 @@ main (int argc, char **argv)
   g_variant_builder_add (&options, "{sv}", "continuous", g_variant_new_boolean (!once));
   g_variant_builder_add (&options, "{sv}", "interim", g_variant_new_boolean (interim));
   reply = g_dbus_connection_call_with_unix_fd_list_sync (
-    connection, "org.atoll.Speech.Recognizer", "/org/atoll/Speech/Recognizer", "org.atoll.Speech.Recognizer",
+    connection, "org.atollos.Speech.Recognizer", "/org/atollos/Speech/Recognizer", "org.atollos.Speech.Recognizer",
     "Recognize", g_variant_new ("(hhssa{sv})", audio_index, result_index, model ? model : "",
                                 language ? language : "", &options),
     NULL, G_DBUS_CALL_FLAGS_NONE, -1, fds, NULL, NULL, &error);
