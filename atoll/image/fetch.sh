@@ -11,7 +11,8 @@
 #            way: Atoll's apt archive when that lists it, else the release of the tag pkg/atoll-clocks/VERSION (checked
 #            against its SHA256SUMS). It goes in extra/ so that build-system.sh installs it in the same apt run as
 #            atoll-apps, whose Depends names that version; Debian's own gnome-clocks is older and would not do.
-#   speech/  the vibeos-dictate-* packages (SPEECH), from the same archive
+#   speech/  the vibeos-dictate-* packages (SPEECH), from the same archive: VibeOS Dictate and Navi read only their
+#            paths, and atoll-speech (in extra/) takes the same libraries and models until those apps leave the image
 #   extra/   EXTRA_DEBS with its SHA256SUMS: libggml0 and libllama0 of the release (Debian dropped them) and Atoll's
 #            packages from Atoll's apt archive. build-system.sh refuses packages it does not know, except these by name
 #            and version; Atoll's names contain none of vibeos, spongy, tonal, so it takes them.
@@ -69,7 +70,8 @@ else
 fi
 dl speech vibeos-dictate-de vibeos-dictate-en vibeos-dictate-es vibeos-dictate-fr vibeos-dictate-it vibeos-dictate-moonshine \
 	vibeos-dictate-ru vibeos-dictate-voice-en vibeos-dictate-vosk
-for p in atoll-apps atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-os-release atoll-password atoll-session gnome-shell-extension-atoll; do
+for p in atoll-apps atoll-archive-keyring atoll-branding atoll-flatpak-defaults atoll-os-release atoll-password atoll-session \
+	atoll-speech gnome-shell-extension-atoll; do
 	if [ -n "${ATOLL_DEBS:-}" ]; then
 		set -- "$ATOLL_DEBS/${p}_"*.deb
 		[ $# = 1 ] && [ -f "$1" ] || { echo "$ATOLL_DEBS: not exactly one $p" >&2; exit 1; }
