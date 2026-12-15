@@ -7,3 +7,4 @@
 0007-brightnessManager-save-the-brightness-of-a-monitor-without-EDID.patch
 0008-workspacesView-connect-monitors-changed-before-building-the-views.patch
 0009-screenshot-clear-the-offscreen-before-painting-the-stage.patch
+0010-overviewControls-lay-out-the-controls-before-a-gesture-reads-their-boxes.patch
