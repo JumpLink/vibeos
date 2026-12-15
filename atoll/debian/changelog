@@ -1,5 +1,9 @@
 atoll (0.1.19) unstable; urgency=medium
 
+  * gnome-shell-extension-atoll: the shell knows which keys are held
+    down. A key whose release never reached the shell was held for ever,
+    and a key that another key took the repeat from is held until its
+    release is seen (keyrepeat.js). tests/keyrepeat.sh checks the logic.
   * gnome-shell-extension-atoll: the power key on a dark screen only
     wakes the phone. A press there is user activity, so gsd-power turned
     the panel on, and gsd-media-keys suspended the phone 80 ms later: it

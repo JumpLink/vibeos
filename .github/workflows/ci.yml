@@ -58,6 +58,8 @@ jobs:
         run: sh atoll/tests/schema.sh
       - name: chassis.sh (shell@atoll's chassis, the phone's parts on a computer)
         run: sh atoll/tests/chassis.sh
+      - name: keyrepeat.sh (shell@atoll's keys that are held down, with stand-ins for the stage)
+        run: sh atoll/tests/keyrepeat.sh
       - name: password.sh on the package (the helpers against PAM and gnome-keyring, in this throw-away container)
         run: ATOLL_TEST_THROWAWAY=1 sh atoll/tests/password.sh --deb "$(ls atoll-password_*.deb)"
       - name: initial-setup-password.sh on the package (the first-start setup's PIN program, with stand-ins)

@@ -24,6 +24,7 @@ import {FirstPin} from './firstpin.js';
 import {Flashlight} from './flashlight.js';
 import {FlashlightToggle} from './flashlighttoggle.js';
 import {isHandset} from './chassis.js';
+import {KeyRepeat} from './keyrepeat.js';
 import {KeyboardShell} from './keyboardshell.js';
 import {RotationButton} from './rotationbutton.js';
 import {RotationSuggestion} from './rotationsuggestion.js';
@@ -58,6 +59,14 @@ import {resetStackLeftovers} from './workspaces.js';
 // - helpers the parts import themselves: units, l10n, haptics, chargepower, state, scanout.
 // Each coupled one comes in once it takes an interface instead of VibeOS's look (roadmap 1.4).
 const PARTS = [
+    // Atoll's own: which keys are held down, as mutter's autorepeat says (keyrepeat.js). A key whose release never
+    // reached the shell is let go once its repeat is overdue, so a key is not held for ever. Every part that wants to
+    // know whether a key is held asks this one
+    ['keyrepeat', null, () => {
+        const part = new KeyRepeat({});
+        part.watch(global.stage);
+        return part;
+    }],
     // The shell's components kept to the session mode: GNOME Shell's ComponentManager left the keyring's prompter on
     // under the lock screen, and a session that starts locked had GNOME's standalone gcr-prompter ask for the
     // keyring's password in a window of its own, over the apps, with no keyboard (measured on the 6T, 2026-12-05: two
