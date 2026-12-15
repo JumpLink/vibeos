@@ -36,6 +36,11 @@ atoll (0.1.19) unstable; urgency=medium
     and VibeOS's fix that lays out the overview's controls before a
     gesture reads their boxes (#8): the first swipe up from the lock
     screen failed without it.
+  * mobile-shell: 51.2.mobile.8-0+atoll11 builds atoll-51 at eaade42ee.
+    A collapsed notification group shows its stacked messages' content
+    only as it expands, and the lock screen's stacked messages are
+    translucent like its top message (#9): through the lock screen's
+    translucent top message, titles, bodies and buttons showed twice.
 
  -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 18:00:00 +0100
 
