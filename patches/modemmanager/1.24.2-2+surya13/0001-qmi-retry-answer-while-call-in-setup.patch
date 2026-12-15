@@ -1,0 +1,163 @@
+Description: qmi: retry answering a call while the modem still has it in setup
+ A mobile-terminated call is announced while the modem still has it in "setup",
+ and Answer Call fails with IncompatibleState until it moves on to "incoming" a
+ moment later. The accept failed there, the call looked ended to the user while
+ the network kept it, and it came back as a second incoming call. Retry an
+ IncompatibleState answer every 250 ms, up to 20 times.
+ VibeOS +surya12: only for the modem the qcom-soc plugin drives (the POCO X3 NFC's,
+ over QRTR), as mm_base_modem_get_plugin () names it; every other modem keeps
+ upstream's behaviour.
+Author: VibeOS
+Forwarded: no
+Last-Update: 2026-12-05
+---
+diff --git a/src/mm-call-qmi.c b/src/mm-call-qmi.c
+--- a/src/mm-call-qmi.c
++++ b/src/mm-call-qmi.c
+@@ -180,12 +180,63 @@ call_accept_finish (MMBaseCall    *self,
+     return g_task_propagate_boolean (G_TASK (res), error);
+ }
+ 
++/*
++ * A mobile-terminated call is announced while the modem still has it in
++ * "setup", and only takes an answer once it moves on to "incoming" a moment
++ * later: until then Answer Call fails with IncompatibleState. Failing the
++ * accept there made the call look ended to the user while the network kept
++ * it, and it then came back as a second incoming call ("answer twice").
++ * So an IncompatibleState answer is retried for a few seconds instead.
++ * VibeOS: on the modem the qcom-soc plugin drives (the POCO X3 NFC's, over
++ * QRTR) only; any other modem answers once, as upstream.
++ */
++#define ANSWER_RETRY_INTERVAL_MS 250
++#define ANSWER_RETRY_MAX         20
++
++typedef struct {
++    QmiClientVoice *client;
++    guint8          call_id;
++    guint           attempts;
++    guint           max_attempts;
++} AcceptContext;
++
++static void
++accept_context_free (AcceptContext *ctx)
++{
++    g_object_unref (ctx->client);
++    g_slice_free (AcceptContext, ctx);
++}
++
++static gboolean
++call_modem_is_qcom_soc (MMBaseCall *self)
++{
++    MMBaseModem *modem = NULL;
++    gboolean     qcom_soc;
++
++    g_object_get (self,
++                  MM_BASE_CALL_MODEM, &modem,
++                  NULL);
++    qcom_soc = modem && !g_strcmp0 (mm_base_modem_get_plugin (modem), "qcom-soc");
++    g_clear_object (&modem);
++    return qcom_soc;
++}
++
++static void answer_call (GTask *task);
++
++static gboolean
++answer_call_retry_cb (GTask *task)
++{
++    answer_call (task);
++    return G_SOURCE_REMOVE;
++}
++
+ static void
+ voice_answer_call_ready (QmiClientVoice *client,
+                          GAsyncResult   *res,
+                          GTask          *task)
+ {
+     QmiMessageVoiceAnswerCallOutput *output;
++    AcceptContext *ctx = g_task_get_task_data (task);
+     GError *error = NULL;
+ 
+     output = qmi_client_voice_answer_call_finish (client, res, &error);
+@@ -193,6 +244,16 @@ voice_answer_call_ready (QmiClientVoice
+         g_prefix_error (&error, "QMI operation failed: ");
+         g_task_return_error (task, error);
+     } else if (!qmi_message_voice_answer_call_output_get_result (output, &error)) {
++        if (g_error_matches (error, QMI_PROTOCOL_ERROR, QMI_PROTOCOL_ERROR_INCOMPATIBLE_STATE) &&
++            ctx->attempts < ctx->max_attempts) {
++            mm_obj_dbg (g_task_get_source_object (task),
++                        "call %u not ready to be answered yet, retrying (%u)",
++                        ctx->call_id, ctx->attempts);
++            g_error_free (error);
++            qmi_message_voice_answer_call_output_unref (output);
++            g_timeout_add (ANSWER_RETRY_INTERVAL_MS, (GSourceFunc) answer_call_retry_cb, task);
++            return;
++        }
+         g_prefix_error (&error, "Couldn't accept call: ");
+         g_task_return_error (task, error);
+     } else {
+@@ -206,14 +267,34 @@ voice_answer_call_ready (QmiClientVoice
+ }
+ 
+ static void
++answer_call (GTask *task)
++{
++    AcceptContext *ctx = g_task_get_task_data (task);
++    QmiMessageVoiceAnswerCallInput *input;
++
++    ctx->attempts++;
++    input = qmi_message_voice_answer_call_input_new ();
++    qmi_message_voice_answer_call_input_set_call_id (input, ctx->call_id, NULL);
++
++    mm_obj_dbg (g_task_get_source_object (task), "Accepting call with id: %u", ctx->call_id);
++    qmi_client_voice_answer_call (ctx->client,
++                                  input,
++                                  5,
++                                  NULL,
++                                  (GAsyncReadyCallback) voice_answer_call_ready,
++                                  task);
++    qmi_message_voice_answer_call_input_unref (input);
++}
++
++static void
+ call_accept (MMBaseCall          *self,
+              GAsyncReadyCallback  callback,
+              gpointer             user_data)
+ {
+-    QmiClient                       *client = NULL;
+-    GTask                           *task;
+-    guint8                           call_id;
+-    QmiMessageVoiceAnswerCallInput  *input;
++    QmiClient     *client = NULL;
++    GTask         *task;
++    guint8         call_id;
++    AcceptContext *ctx;
+ 
+     /* Ensure Voice client */
+     if (!ensure_qmi_client (MM_CALL_QMI (self),
+@@ -233,20 +314,13 @@ call_accept (MMBaseCall          *self,
+         return;
+     }
+ 
+-    input = qmi_message_voice_answer_call_input_new ();
+-    qmi_message_voice_answer_call_input_set_call_id (
+-        input,
+-        call_id,
+-        NULL);
++    ctx = g_slice_new0 (AcceptContext);
++    ctx->client = QMI_CLIENT_VOICE (g_object_ref (client));
++    ctx->call_id = call_id;
++    ctx->max_attempts = call_modem_is_qcom_soc (self) ? ANSWER_RETRY_MAX : 1;
++    g_task_set_task_data (task, ctx, (GDestroyNotify) accept_context_free);
+ 
+-    mm_obj_dbg (self, "Accepting call with id: %u", call_id);
+-    qmi_client_voice_answer_call (QMI_CLIENT_VOICE (client),
+-                                  input,
+-                                  5,
+-                                  NULL,
+-                                  (GAsyncReadyCallback) voice_answer_call_ready,
+-                                  task);
+-    qmi_message_voice_answer_call_input_unref (input);
++    answer_call (task);
+ }
+ 
+ /*****************************************************************************/

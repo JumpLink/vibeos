@@ -23,6 +23,7 @@ want() { [ "$2" = "$3" ] && ok "$1: ${3:-nothing}" || bad "$1: got '$2', want '$
 
 LC=0.7.2-1+surya21+fajita14
 NM=1.58.1-1+fajita1
+MM=1.24.2-2+atoll1
 echo "atoll-builds.pref ($PREF)"
 
 # repo NAME [ORIGIN] PACKAGE=VERSION...: a flat repository (no files: apt-get -s needs none)
@@ -36,7 +37,7 @@ repo() {
 }
 repo debian Debian libcamera0.7=0.7.2-1 libcamera0.7=0.7.3-1 network-manager=1.58.1-1 network-manager=1.58.2-1 \
 	libnm0=1.58.1-1 libnm0=1.58.2-1 modemmanager=1.24.2-2 modemmanager=1.24.2-3 libmutter-51-0=51.0-3 libmutter-51-0=51.0-4
-repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" atoll-session=0.1.3
+repo atoll Atoll libcamera0.7="$LC" network-manager="$NM" libnm0="$NM" modemmanager="$MM" atoll-session=0.1.3
 repo vibeos VibeOS modemmanager=1.24.2-2+surya12 libmutter-51-0=51.0-3+gp1 libmutter-51-0=51.0-3+gp2 \
 	gnome-shell-extension-vibeos=1:0.2.1 vibeos-launcher=1:0.1.8 vibeos-launcher=1:0.2.1 libvibeos-speech-1-0=1:0.2.1
 mkdir -p "$t/lists/partial"
@@ -91,9 +92,10 @@ root nm-new "$PREF"; status nm-new install network-manager 1.58.2-1; status nm-n
 want "Debian's newer network-manager and libnm0 installed" "$(upgrade nm-new)" "libnm0 $NM;network-manager $NM;"
 root nm-nopref; status nm-nopref install network-manager 1.58.1-1; status nm-nopref install libnm0 1.58.1-1
 want "network-manager without the file" "$(upgrade nm-nopref)" "libnm0 1.58.2-1;network-manager 1.58.2-1;"
-# the file names no ModemManager: Debian's modemmanager is left at 1.24.2-2 (Atoll's archive has none here, VibeOS's pin is not loaded)
-root mm-plain "$PREF"; status mm-plain install modemmanager 1.24.2-2
-want "modemmanager not named: Debian's newer 1.24.2-3 as ever" "$(upgrade mm-plain)" "modemmanager 1.24.2-3;"
+root mm-new "$PREF"; status mm-new install modemmanager 1.24.2-3
+want "Debian's newer modemmanager installed: back to Atoll's" "$(upgrade mm-new)" "modemmanager $MM;"
+root mm-nopref; status mm-nopref install modemmanager 1.24.2-2
+want "modemmanager without the file: Debian's newer 1.24.2-3" "$(upgrade mm-nopref)" "modemmanager 1.24.2-3;"
 
 root mu "$PREF"; status mu hold libmutter-51-0 51.0-3+gp1
 want "mutter +gp1 held (the phones today): the hold stays until it is lifted, the pin does not override it" "$(upgrade mu)" ""
@@ -116,10 +118,10 @@ want "VibeOS 0.1.8 without the file: 0.2.1 (why the pin)" "$(upgrade vo-nopref)"
 if [ -r "$VIBEOS" ]; then
 	root both "$VIBEOS" "$PREF"; status both install libcamera0.7 0.7.2-1; status both install modemmanager 1.24.2-2
 	status both install network-manager 1.58.1-1
-	want "with VibeOS's pin too: Atoll's builds and VibeOS's ModemManager" "$(upgrade both)" \
-		"libcamera0.7 $LC;modemmanager 1.24.2-2+surya12;network-manager $NM;"
-	root both-mm "$VIBEOS" "$PREF"; status both-mm install modemmanager 1.24.2-2+surya3+fajita7
-	want "ModemManager +fajita7 is not Atoll's to keep: VibeOS's pin decides" "$(upgrade both-mm)" "modemmanager 1.24.2-2+surya12;"
+	want "with VibeOS's pin too: Atoll's builds, ModemManager among them" "$(upgrade both)" \
+		"libcamera0.7 $LC;modemmanager $MM;network-manager $NM;"
+	root both-mm "$VIBEOS" "$PREF"; status both-mm install modemmanager 1.24.2-2+surya12
+	want "VibeOS's ModemManager +surya12 installed: Atoll's over VibeOS's pin" "$(upgrade both-mm)" "modemmanager $MM;"
 	root both-vo "$VIBEOS" "$PREF"; status both-vo install vibeos-launcher 1:0.1.8
 	want "with VibeOS's pin too: VibeOS stays at 0.1.8" "$(upgrade both-vo)" ""
 else

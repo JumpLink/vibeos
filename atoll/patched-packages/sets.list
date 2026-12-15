@@ -2,9 +2,6 @@
 #   SOURCE  DEBIAN-VERSION  BUILD-VERSION  PATCH-FOLDER (under patches/)  SHA-256 of Debian's .dsc
 # build.sh downloads Debian's source at DEBIAN-VERSION, checks every file against the .dsc and the .dsc against the
 # hash here, puts the patch folder's series after Debian's own, and builds BUILD-VERSION.
-#
-# modemmanager is not here on purpose: +surya3+fajita7 lacks +surya12's 0006 (a 6T whose modem came up
-# "failed: sim-missing" after a reboot), and VibeOS's pull request #65 (+surya13) merges both sets. It goes in as
-# one line when that build is in VibeOS's tree.
 libcamera 0.8.0-4 0.8.0-4+atoll1 libcamera/0.8.0-4+atoll1 76015866440275837aeaba4a08b94292b6578053fae3659afb04e607c269e12f
+modemmanager 1.24.2-2 1.24.2-2+atoll1 modemmanager/1.24.2-2+surya13 51f3682ceb1f0ba154107d9cf2f75218b332823be19302c875d8d6874f1694a2
 network-manager 1.58.1-1 1.58.1-1+fajita1 network-manager/1.58.1-1+fajita1 4019446cd3e731da0fe8e45aecde9da2113666072d4d6f80f080dd2cb5135ade

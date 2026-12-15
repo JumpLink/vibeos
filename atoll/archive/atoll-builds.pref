@@ -3,14 +3,16 @@
 # vibeos-builds.pref pins its own builds at 1001; 1002 here is over that, and applies to Atoll's archive only (apt's
 # Origin of its Release file), so the packages named here come from nowhere else. These phones held the builds until
 # now; the hold can go once the build is installed from Atoll's archive.
+# ModemManager (1.24.2-2+atoll1, VibeOS's +surya13 patch set) is one of them: Atoll's version ends in +atoll1, so
+# VibeOS's pin on +suryaN versions (1001) does not reach it, and 1002 takes the phone off VibeOS's build.
 Package: libcamera* gstreamer1.0-libcamera python3-libcamera network-manager* libnm0 libnm-dev gir1.2-nm-1.0
+         modemmanager libmm-glib0 gir1.2-modemmanager-1.0
 Pin: release o=Atoll
 Pin-Priority: 1002
 
 # VibeOS's mutter 51.0-3+gp1 (its apt archive, component mutter) against Debian's newer mutter, which has the same
 # priority 500 and wins by its version: the hold on these four packages kept it out. As VibeOS's pin does for its
 # other builds, 1001 holds the phone on the +gpN build (a newer +gpN replaces an older one) with no hold.
-# ModemManager is not named in this file: VibeOS's vibeos-builds.pref still decides it.
 Package: libmutter-51-0 gir1.2-mutter-51 mutter-common mutter-common-bin
 Pin: version /\+gp[0-9]+$/
 Pin-Priority: 1001
@@ -19,8 +21,8 @@ Pin-Priority: 1001
 # own, no longer built on VibeOS, and VibeOS from 0.1.9 is licensed for noncommercial use only. A newer VibeOS would
 # also change the extension Atoll's session runs and add packages Atoll does not ship. -1 keeps every version from
 # VibeOS's archive out, so apt neither upgrades what is installed nor installs anything new from there; what is
-# installed stays until Atoll replaces it. VibeOS's builds of Debian packages (WebKitGTK, ModemManager, mutter) are not
-# named here: their pins above and in vibeos-builds.pref decide them until Atoll builds its own.
+# installed stays until Atoll replaces it. VibeOS's builds of Debian packages (WebKitGTK, mutter) are not named here: their
+# pins above and in vibeos-builds.pref decide them until Atoll builds its own.
 Package: vibeos* libvibeos* gnome-shell-extension-vibeos sim-apn libspongy* gir1.2-spongy-1 libtonal* fonts-vibeos-*
 Pin: release o=VibeOS
 Pin-Priority: -1
