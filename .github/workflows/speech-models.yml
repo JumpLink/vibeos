@@ -1,0 +1,81 @@
+name: Speech models
+
+# atoll-speech-moonshine, atoll-speech-vosk and atoll-speech-model-<lang>: the speech recognition libraries and models
+# of Moonshine and Vosk, packaged from their makers' releases for arm64 and amd64 (atoll/speech-models/build.sh).
+#   pull request  builds both, then has atoll-speech recognise espeak-ng speech with the debs (atoll/tests/speech-models.sh)
+#   tag pkg/atoll-speech-models/<version>   (<version> is VERSION in build.sh) publishes the debs and SHA256SUMS as the
+#                                           tag's GitHub release
+on:
+  pull_request:
+    paths:
+      - "atoll/speech-models/**"
+      - "atoll/tests/speech-models.sh"
+      - "atoll/speech/**"
+      - ".github/workflows/speech-models.yml"
+  push:
+    tags: ["pkg/atoll-speech-models/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container: debian:sid
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n 's/^VERSION=//p' atoll/speech-models/build.sh)
+          [ "${GITHUB_REF_NAME#pkg/atoll-speech-models/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, build.sh $v"; exit 1; }
+      - name: Build
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl unzip
+          sh atoll/speech-models/build.sh "$PWD/out" ${{ matrix.arch }}
+      - name: Recognition with the debs (speech-models.sh)
+        run: |
+          apt-get install -y -qq --no-install-recommends meson gcc libc6-dev libglib2.0-dev libjson-glib-dev pkgconf \
+            libglib2.0-bin dbus dbus-daemon espeak-ng sox python3 xz-utils
+          sh atoll/tests/speech-models.sh "$PWD/out"
+      - name: The same recognition fails without the packages' files
+        run: |
+          mkdir empty
+          if sh atoll/tests/speech-models.sh "$PWD/empty"; then echo "passed without debs"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atoll-speech-models-${{ matrix.arch }}
+          path: out/*
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        run: |
+          sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" \
+            --notes "Moonshine's and Vosk's libraries and models, unmodified, packaged by atoll/speech-models/build.sh at $GITHUB_SHA by the Speech models workflow. The arch=all model debs are in the arm64 and amd64 builds alike (the files are the same); atoll-os/atoll-archive pins the debs by hash." \
+            *
