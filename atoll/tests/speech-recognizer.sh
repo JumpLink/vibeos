@@ -58,6 +58,17 @@ EOF
 mkdir -p "$t/mp/test-de" "$t/share/atoll-speech/models/test-en"
 : > "$t/mp/test-de/test.model"
 : > "$t/share/atoll-speech/models/test-en/test.model"
+# a Vosk model whose library is nowhere: not offered, and the log names the package that has it. Only on a host
+# without libvosk.so anywhere the service looks (CI's), where the model cannot be loaded either way.
+vosk_missing=
+if ! ls /usr/lib/vibeos-dictate/libvosk.so /usr/lib/*/atoll-speech/libvosk.so /usr/local/lib*/atoll-speech/libvosk.so \
+	/usr/local/lib/*/atoll-speech/libvosk.so >/dev/null 2>&1 &&
+	! /sbin/ldconfig -p 2>/dev/null | grep -q 'libvosk\.so '; then
+	vosk_missing=1
+	mkdir -p "$t/mp/vosk-small-fr/am" "$t/mp/vosk-small-fr/conf"
+	: > "$t/mp/vosk-small-fr/am/final.mdl"
+	: > "$t/mp/vosk-small-fr/conf/model.conf"
+fi
 
 bus_name=org.atoll.Speech.Recognizer
 dbus_call() { gdbus call --session --dest "$1" --object-path "$2" --method "$3" "${@:4}"; }
@@ -103,6 +114,19 @@ case $models in
 esac
 if echo "$models" | grep -Eq "'test-de', (uint64 )?1, \['de'\]"; then ok "Models lists a model found through \$ATOLL_SPEECH_MODEL_PATH"; else fail "no test-de from ATOLL_SPEECH_MODEL_PATH: $models"; fi
 if echo "$models" | grep -Eq "'test-en', (uint64 )?1, \['en'\]"; then ok "Models lists a model found through \$XDG_DATA_DIRS (atoll-speech/models)"; else fail "no test-en from XDG_DATA_DIRS: $models"; fi
+if [ -n "$vosk_missing" ]; then
+	case $models in
+	*vosk-small-fr*) fail "Models lists vosk-small-fr although libvosk.so is missing: $models" ;;
+	*) ok "Models leaves out vosk-small-fr, whose library is missing" ;;
+	esac
+	if grep -q "vosk-small-fr: not offered, Vosk's library is missing (package atoll-speech-vosk)" "$t/service.log"; then
+		ok "the log names atoll-speech-vosk for the left-out model"
+	else
+		fail "the log does not name atoll-speech-vosk: $(cat "$t/service.log")"
+	fi
+else
+	echo "  skip: libvosk.so is installed here, so no model can lack it"
+fi
 case $(props Name) in
 *"'"*"'"*) ok "Name is set" ;;
 *) fail "Name is empty" ;;

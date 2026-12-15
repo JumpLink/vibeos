@@ -228,9 +228,13 @@ speech_models_installed (void)
       if (!found)
         continue;
       class = speech_recogniser_class (found->kind);
-      /* a model whose library is missing cannot be used: it is not offered */
+      /* a model whose library is missing cannot be used: it is not offered, and the log says what to install */
       if (!class->installed ())
-        continue;
+        {
+          g_message ("%s: not offered, %s's library is missing (package %s)", found->dir, class->name,
+                     class->package);
+          continue;
+        }
       id = g_path_get_basename (found->dir);
       name = g_strdup_printf ("%s (%s)", LANGUAGES[i].name, class->name);
       features = found->kind == SPEECH_MOONSHINE ? SPEECH_FEATURE_INTERIM | SPEECH_FEATURE_PUNCTUATION

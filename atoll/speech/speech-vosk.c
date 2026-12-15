@@ -185,7 +185,7 @@ end (SpeechStream *self, GPtrArray *finished)
 
 const SpeechRecogniserClass speech_vosk = {
   .name = "Vosk",
-  .package = "vibeos-dictate-vosk",
+  .package = "atoll-speech-vosk",
   .installed = installed,
   .load = load,
   .unload = unload,

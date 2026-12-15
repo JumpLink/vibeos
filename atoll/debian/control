@@ -129,11 +129,13 @@ Description: Speech recognition as a session D-Bus service
  lines with interim and final text. Audio and text never go over the bus
  and never leave the device.
  .
- The recognisers are Moonshine and Vosk, loaded at run time from the
- libraries and models of VibeOS Dictate's packages (vibeos-dictate-moonshine,
- vibeos-dictate-vosk, vibeos-dictate-de, ...), whose code the service
- takes. The service starts on the first call (D-Bus activation through a
- systemd user unit) and ends a minute after the last recognition.
+ The recognisers are Moonshine and Vosk, loaded at run time from
+ atoll-speech-moonshine and atoll-speech-vosk, with one model package per
+ language (atoll-speech-model-de, -en, ...). The libraries and models of
+ VibeOS Dictate's packages (vibeos-dictate-*) are found as well. The
+ recogniser code comes from VibeOS Dictate (MIT). The service starts on
+ the first call (D-Bus activation through a systemd user unit) and ends a
+ minute after the last recognition.
  .
  atoll-speech-recognize sends an audio file to the service and prints what
  it says.

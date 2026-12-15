@@ -19,7 +19,7 @@ typedef struct _SpeechStream SpeechStream;              /* a stretch of speech, 
 
 typedef struct {
   const char *name;     /* for the log */
-  const char *package;  /* the Debian package with the library, for the user */
+  const char *package;  /* the Debian package with the library, for the log */
   /* the library is there to load */
   gboolean            (*installed) (void);
   /* the library loaded (the first time) and `model`; NULL with what went wrong, for the log */

@@ -191,7 +191,7 @@ end (SpeechStream *self, GPtrArray *finished)
 
 const SpeechRecogniserClass speech_moonshine = {
   .name = "Moonshine",
-  .package = "vibeos-dictate-moonshine",
+  .package = "atoll-speech-moonshine",
   .installed = installed,
   .load = load,
   .unload = unload,

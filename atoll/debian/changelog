@@ -1,3 +1,12 @@
+atoll (0.1.19) unstable; urgency=medium
+
+  * speech: atoll-speech's description names Atoll's own speech packages,
+    and the service logs a model it does not offer because the library is
+    missing, with the package that has it (atoll-speech-moonshine or
+    atoll-speech-vosk, no longer VibeOS's names).
+
+ -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 16:00:00 +0100
+
 atoll (0.1.18) unstable; urgency=medium
 
   * speech: atoll-speech Recommends atoll-speech-model-de or -en first.
