@@ -9,6 +9,12 @@ atoll (0.1.19) unstable; urgency=medium
     (atollos.org is ours, atoll.org is not). No alias for the old
     name: the shell's dictation client changes with it. atoll-speech
     is 0.2.0.
+  * mobile-shell: 51.2.mobile.8-0+atoll10 builds atoll-51 at 6156f2999.
+    It merges the rename of the dictation client's bus name to
+    org.atollos.Speech.Recognizer (#7), so it finds atoll-speech 0.2.0,
+    and VibeOS's fix that lays out the overview's controls before a
+    gesture reads their boxes (#8): the first swipe up from the lock
+    screen failed without it.
 
  -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 18:00:00 +0100
 
