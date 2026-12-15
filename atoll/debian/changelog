@@ -7,6 +7,17 @@ atoll (0.1.19) unstable; urgency=medium
     such a press from gsd-media-keys and asks for the panel
     (powerkey.js); with the panel on, the key suspends as before.
     tests/powerkey.sh checks the logic.
+  * atoll-session: the screen locks again, a minute after it turns off.
+    VibeOS's 90_vibeos override turns GNOME's lock off for its keyguard,
+    which the Atoll session does not run, so the 6T locked only at
+    startup. 96_atoll-screen-lock turns it on with lock-delay 60, which
+    Settings shows as "Automatic Screen Lock Delay"; a value the user
+    set stays. tests/screen-lock.sh checks it.
+  * atoll-session: the VibeOS session leaves the phone. Its entry in
+    /usr/share/wayland-sessions is diverted, so neither GDM nor the
+    session switch offers it; GNOME's session stays as the way back.
+    vibeos-session stays installed: the Atoll session uses its call
+    routing, GDM's timed login and its logind power key setting.
   * atoll-session: the Atoll session no longer hides the VibeOS app of a
     role switched to a GNOME app. Both are in the app grid until the
     VibeOS app is removed, so what is left of VibeOS can be seen; the

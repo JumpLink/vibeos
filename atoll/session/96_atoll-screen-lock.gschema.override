@@ -1,0 +1,7 @@
+# installed with atoll-session: the screen locks again, with GNOME's own lock screen and Atoll's PIN pad. VibeOS's
+# 90_vibeos turns GNOME's lock off for its own keyguard, which the Atoll session does not run; without this the phone
+# locked only at startup. The lock waits a minute after the screen turns off ("Automatic Screen Lock Delay" in
+# Settings), on idle and, with gnome-shell-mobile#11, after the power key too. What the user set (dconf) stays.
+[org.gnome.desktop.screensaver]
+lock-enabled=true
+lock-delay=60

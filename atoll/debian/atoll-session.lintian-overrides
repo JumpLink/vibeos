@@ -1,2 +1,4 @@
 # pkexec is in the package of that name, which atoll-session depends on; lintian does not find the command there.
 atoll-session: desktop-command-not-in-package pkexec [usr/share/applications/org.atoll.SwitchToAtoll.desktop]
+# vibeos-session ships the VibeOS session's entry; atoll-session diverts it out of GDM's list on purpose.
+atoll-session: diversion-for-unknown-file usr/share/wayland-sessions/vibeos.desktop [preinst:10]

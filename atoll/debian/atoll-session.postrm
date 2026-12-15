@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+case $1 in
+remove | abort-install | disappear)
+	dpkg-divert --package atoll-session --remove --rename \
+		--divert /usr/share/wayland-sessions/vibeos.desktop.atoll-hidden /usr/share/wayland-sessions/vibeos.desktop
+	;;
+esac
+
+#DEBHELPER#

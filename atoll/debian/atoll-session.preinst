@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+# The VibeOS session leaves the phone: vibeos-session owns its entry, so it is diverted out of GDM's list and the
+# session switch (they read *.desktop only), and vibeos-session's upgrades keep writing it to the side.
+# vibeos-session itself stays: the Atoll session uses its call routing, GDM's timed login and the power key's logind
+# setting.
+case $1 in
+install | upgrade)
+	dpkg-divert --package atoll-session --add --rename \
+		--divert /usr/share/wayland-sessions/vibeos.desktop.atoll-hidden /usr/share/wayland-sessions/vibeos.desktop
+	;;
+esac
+
+#DEBHELPER#

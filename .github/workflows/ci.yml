@@ -38,6 +38,8 @@ jobs:
         run: sh atoll/tests/builds-pin.sh
       - name: background.sh (GNOME's wallpaper over VibeOS's parallax set)
         run: sh atoll/tests/background.sh
+      - name: screen-lock.sh (GNOME's screen lock on, after a minute, over VibeOS's lock-enabled=false)
+        run: sh atoll/tests/screen-lock.sh
       - name: back-camera.sh (one back camera on the 6T, WirePlumber leaves out the IMX376)
         run: sh atoll/tests/back-camera.sh
       - name: workspaces.sh (shell@atoll resets VibeOS's leftover workspace settings)

@@ -19,4 +19,5 @@ build/org.atoll.session.switch.policy usr/share/polkit-1/actions
 build/org.atoll.SwitchToAtoll.desktop usr/share/applications
 session/atoll-applications/org.atoll.SwitchToAtoll.desktop usr/share/atoll/applications
 session/96_atoll-gnome-background.gschema.override usr/share/glib-2.0/schemas
+session/96_atoll-screen-lock.gschema.override usr/share/glib-2.0/schemas
 session/61-atoll-one-back-camera.conf usr/share/wireplumber/wireplumber.conf.d

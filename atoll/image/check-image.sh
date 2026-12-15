@@ -69,9 +69,13 @@ if [ -z "$v" ] && [ "$(status gnome-clocks)" = "ii " ]; then ok "dpkg --verify g
 if [ -f "$M/etc/xdg/autostart/org.gnome.clocks.autostart.desktop" ]; then ok "Clocks' autostart entry"; else fail "no /etc/xdg/autostart/org.gnome.clocks.autostart.desktop"; fi
 if grep -qx 'Theme=atoll' "$M/etc/plymouth/plymouthd.conf" 2>/dev/null && [ -f "$M/usr/share/plymouth/themes/atoll/atoll.plymouth" ]; then ok "Plymouth theme atoll"; else fail "Plymouth's theme is not atoll"; fi
 if grep -qx 'ID=atoll' "$M/usr/lib/os-release" 2>/dev/null && grep -qx 'ID=atoll' "$M/etc/os-release" 2>/dev/null; then ok "/etc/os-release: ID=atoll"; else fail "/etc/os-release does not say ID=atoll"; fi
-for s in atoll vibeos; do
-	if [ -f "$M/usr/share/wayland-sessions/$s.desktop" ]; then ok "/usr/share/wayland-sessions/$s.desktop"; else fail "no /usr/share/wayland-sessions/$s.desktop"; fi
-done
+if [ -f "$M/usr/share/wayland-sessions/atoll.desktop" ]; then ok "/usr/share/wayland-sessions/atoll.desktop"; else fail "no /usr/share/wayland-sessions/atoll.desktop"; fi
+# atoll-session diverts vibeos-session's entry out of GDM's list and the session switch
+if [ ! -e "$M/usr/share/wayland-sessions/vibeos.desktop" ] && [ -f "$M/usr/share/wayland-sessions/vibeos.desktop.atoll-hidden" ]; then
+	ok "the VibeOS session is hidden (vibeos.desktop.atoll-hidden)"
+else
+	fail "the VibeOS session is not hidden: $(ls "$M/usr/share/wayland-sessions" | tr '\n' ' ')"
+fi
 if grep -qx "Session=$SESSION" "$M/var/lib/AccountsService/users/user" 2>/dev/null; then ok "the user's default session: $SESSION"; else fail "the user's default session is not $SESSION"; fi
 F=$M/var/lib/atoll/screen-lock/user
 if [ -f "$F" ] && [ "$(cat "$F")" = first ] && [ "$(stat -c '%a %u %g' "$F")" = "644 0 0" ]; then
