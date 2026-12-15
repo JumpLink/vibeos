@@ -11,7 +11,8 @@
 # $XDG_DATA_DIRS; two tone bursts with silence between them give two final results, --once only the first; interim
 # results; a WAV file, raw samples and standard input; an unknown model and a language no model has are D-Bus errors,
 # silence is "no-speech"; a caller that closes its results early leaves the service alive and working; the service
-# ends by itself when idle; the D-Bus service file names the service and its systemd unit. Needs python3 (the audio),
+# ends by itself when idle; the D-Bus service file names the service and its systemd unit (none with
+# ATOLL_SPEECH_UNIT=none, for a build without one). Needs python3 (the audio),
 # dbus-run-session and gdbus.
 set -eu
 
@@ -98,7 +99,15 @@ props() {
 
 echo "the D-Bus service file"
 sf=$files/$bus_name.service
-if grep -qx "Name=$bus_name" "$sf" && grep -q '^Exec=/.*atoll-speech$' "$sf" &&
+if [ "${ATOLL_SPEECH_UNIT:-}" = none ]; then
+	# a build without the user unit (-Dsystemd_user_unit=false, the Flatpak's): the file must not name one
+	if grep -qx "Name=$bus_name" "$sf" && grep -q '^Exec=/.*atoll-speech$' "$sf" && ! grep -q '^SystemdService=' "$sf"
+	then
+		ok "$bus_name.service names the service and its Exec=, and no systemd unit"
+	else
+		fail "$sf lacks Name= or Exec=, or names a systemd unit this build does not have"
+	fi
+elif grep -qx "Name=$bus_name" "$sf" && grep -q '^Exec=/.*atoll-speech$' "$sf" &&
 	grep -qx 'SystemdService=atoll-speech.service' "$sf"; then
 	ok "$bus_name.service names the service, its Exec= and its systemd unit"
 else

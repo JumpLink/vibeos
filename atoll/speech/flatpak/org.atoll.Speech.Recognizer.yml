@@ -1,0 +1,27 @@
+# The release build of atoll-speech for its Flatpak, org.atoll.Speech.Recognizer.
+#
+# .github/workflows/speech-flatpak.yml builds this in the GNOME SDK and packs the result
+# (atoll/speech/flatpak/pack.sh) into atoll-speech-<version>-linux-<arch>.tar.xz, the download the
+# FlatPark package in atoll/speech/flatpark pins. Built against the runtime that package runs on, so
+# the programs need nothing the runtime lacks. Not an installable app by itself: the recognisers'
+# libraries and the D-Bus service file come with the FlatPark package.
+id: org.atoll.Speech.Recognizer
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: atoll-speech-recognize
+build-options:
+  no-debuginfo: true
+  strip: true
+modules:
+  - name: atoll-speech
+    buildsystem: meson
+    config-opts:
+      # Flatpak activates the service itself; there is no systemd user unit in a sandbox
+      - -Dsystemd_user_unit=false
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - flatpak
+          - flatpark

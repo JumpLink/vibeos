@@ -1,6 +1,6 @@
 project('atoll-speech', 'c',
   version: '0.1.0',
-  license: 'Apache-2.0',
+  license: 'MIT',
   meson_version: '>= 0.60',
   default_options: ['c_std=gnu11', 'warning_level=2'])
 

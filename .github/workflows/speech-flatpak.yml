@@ -1,0 +1,78 @@
+name: Speech Flatpak
+
+# atoll-speech built in the GNOME SDK for its Flatpak, org.atoll.Speech.Recognizer (atoll/speech/flatpak), on x86_64 and
+# aarch64.
+#   pull request  builds it and runs tests/speech-recognizer.sh in the SDK against the built programs
+#   tag pkg/atoll-speech/<version>   (<version> is atoll/speech/meson.build's) publishes
+#                                    atoll-speech-<version>-linux-<arch>.tar.xz and SHA256SUMS as the tag's release,
+#                                    the download the FlatPark package pins
+on:
+  pull_request:
+    paths:
+      - "atoll/speech/**"
+      - "atoll/tests/speech-recognizer.sh"
+      - ".github/workflows/speech-flatpak.yml"
+  push:
+    tags: ["pkg/atoll-speech/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n "s/^  version: '\(.*\)',$/\1/p" atoll/speech/meson.build)
+          [ "${GITHUB_REF_NAME#pkg/atoll-speech/}" = "$v" ] || { echo "tag $GITHUB_REF_NAME, meson.build $v"; exit 1; }
+      - name: Build
+        run: flatpak-builder --disable-rofiles-fuse --force-clean build atoll/speech/flatpak/org.atoll.Speech.Recognizer.yml
+      - name: speech-recognizer.sh with the built programs, in the SDK
+        run: |
+          flatpak build --filesystem="$PWD/atoll:ro" --env=ATOLL_SPEECH_UNIT=none build \
+            sh "$PWD/atoll/tests/speech-recognizer.sh" /app/libexec/atoll-speech /app/bin/atoll-speech-recognize \
+            /app/share/dbus-1/services
+      - name: Pack
+        run: sh atoll/speech/flatpak/pack.sh build/files out ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atoll-speech-${{ matrix.arch }}
+          path: out/*
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: out
+        run: |
+          sha256sum * > SHA256SUMS && cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "${GITHUB_REF_NAME#pkg/}" --latest=false \
+            --notes "atoll-speech, the org.atoll.Speech.Recognizer service and its client, built in the GNOME 51 SDK at $GITHUB_SHA by the Speech Flatpak workflow (atoll/speech/flatpak). The payload of the Flatpak org.atoll.Speech.Recognizer: the recognisers' libraries (Moonshine, Vosk) and the models come from their makers' releases at install time." \
+            *
