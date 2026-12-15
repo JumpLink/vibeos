@@ -40,6 +40,9 @@ Build the packages on Debian sid: `cd atoll && dpkg-buildpackage -us -uc -b`.
 Try the session without a phone: [`atoll/sim`](../atoll/sim/README.md) runs it in a container,
 with a remote control and an MCP server for agents.
 
+How adaptive the shipped apps are (libadwaita widgets, declared widths, touch):
+[`atoll/docs/adaptive-apps.md`](../atoll/docs/adaptive-apps.md).
+
 ## Branches and merging
 
 - `main`: Atoll. VibeOS's `main` is merged into it regularly.
