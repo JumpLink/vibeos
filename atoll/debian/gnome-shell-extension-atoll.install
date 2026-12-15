@@ -10,6 +10,7 @@ shell-atoll/rotationsuggestion.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/rotationbutton.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/flashlight.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/flashlighttoggle.js usr/share/gnome-shell/extensions/shell@atoll
+shell-atoll/powerkey.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawake.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/stayawaketoggle.js usr/share/gnome-shell/extensions/shell@atoll
 shell-atoll/icons/atoll-stay-awake-symbolic.svg usr/share/gnome-shell/extensions/shell@atoll/icons

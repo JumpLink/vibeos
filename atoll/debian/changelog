@@ -1,5 +1,12 @@
 atoll (0.1.19) unstable; urgency=medium
 
+  * gnome-shell-extension-atoll: the power key on a dark screen only
+    wakes the phone. A press there is user activity, so gsd-power turned
+    the panel on, and gsd-media-keys suspended the phone 80 ms later: it
+    took a second press to wake it (the 6T's journal). The shell keeps
+    such a press from gsd-media-keys and asks for the panel
+    (powerkey.js); with the panel on, the key suspends as before.
+    tests/powerkey.sh checks the logic.
   * atoll-session: the Atoll session no longer hides the VibeOS app of a
     role switched to a GNOME app. Both are in the app grid until the
     VibeOS app is removed, so what is left of VibeOS can be seen; the

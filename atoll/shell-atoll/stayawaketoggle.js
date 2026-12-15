@@ -4,7 +4,8 @@
 //
 // Also the shell's side of the power key: GNOME Shell sends a grabbed accelerator to gsd-media-keys through
 // shellDBus.js's _emitAcceleratorActivated(); hookPowerKey() wraps that one method of the running service, for the
-// power key's binding only.
+// power key's binding only. Several parts take the key (powerkey.js, stayawake.js): the first handler that returns
+// true has the press, in the order they were hooked.
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
@@ -40,20 +41,31 @@ export class StayAwakeToggle {
     }
 }
 
+const powerKeyHandlers = [];
+
 // handler() on each press of the power key; returns the restore, or null where the shell has no such service
 export function hookPowerKey(handler) {
     const service = Main.shellDBusService;
     const emit = service?._emitAcceleratorActivated;
     if (typeof emit !== 'function')
         return null;
-    service._emitAcceleratorActivated = function (action, device, timestamp) {
-        // looked up at each press: gsd-media-keys grabs its keys again when it restarts, under new actions
-        const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
-        if (action !== Meta.KeyBindingAction.NONE && action === power && handler())
-            return;
-        emit.call(this, action, device, timestamp);
+    if (powerKeyHandlers.length === 0) {
+        service._emitAcceleratorActivated = function (action, device, timestamp) {
+            // looked up at each press: gsd-media-keys grabs its keys again when it restarts, under new actions
+            const power = global.display.get_keybinding_action(POWER_KEYCODE, 0);
+            if (action !== Meta.KeyBindingAction.NONE && action === power && powerKeyHandlers.some(h => h()))
+                return;
+            emit.call(this, action, device, timestamp);
+        };
+    }
+    powerKeyHandlers.push(handler);
+    return () => {
+        const i = powerKeyHandlers.indexOf(handler);
+        if (i >= 0)
+            powerKeyHandlers.splice(i, 1);
+        if (powerKeyHandlers.length === 0)
+            delete service._emitAcceleratorActivated;
     };
-    return () => delete service._emitAcceleratorActivated;
 }
 
 export function isLocked() {

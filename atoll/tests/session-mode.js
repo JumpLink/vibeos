@@ -13,7 +13,7 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 // shell@atoll's parts, in the order it starts them (PARTS in shell-atoll/extension.js)
 const PARTS = ['componentsync', 'keyboardshell', 'displaychange', 'cutout', 'language', 'gc', 'mipmaps', 'framelog',
     'oskfocus', 'sounds', 'keyhaptics', 'wordsuggestions', 'rotationsuggestion', 'bootloader', 'sessionswitch',
-    'firstpin', 'flashlight', 'stayawake'];
+    'firstpin', 'flashlight', 'powerkey', 'stayawake'];
 
 const say = (...a) => console.log(['TEST', ...a].join(' '));
 let failures = 0;

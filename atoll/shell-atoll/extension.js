@@ -30,6 +30,7 @@ import {RestartToBootloader} from './bootloader.js';
 import {SessionSwitch} from './sessionswitch.js';
 import {StayAwake} from './stayawake.js';
 import {StayAwakeToggle, hookPowerKey, isLocked, lock} from './stayawaketoggle.js';
+import {PowerKeyWake} from './powerkey.js';
 import {WordSuggestions} from './wordsuggestions.js';
 import {resetStackLeftovers} from './workspaces.js';
 
@@ -119,6 +120,13 @@ const PARTS = [
             return () => menu.disconnect(id);
         },
     })],
+    // Atoll's own: the power key on a dark screen only wakes the phone (powerkey.js); before stayawake, which has the
+    // key only while the panel is on
+    ['powerkey', null, () => new PowerKeyWake({
+        hookPowerKey,
+        panel: powerSaveMode(),
+        wake: () => Main.screenShield?._wakeUpScreen?.(),
+    })],
     // Atoll's own: a "Stay Awake" tile in GNOME's quick settings that keeps the phone out of suspend, its subtitle and
     // a top bar icon saying when an app or a service already does (stayawake.js)
     ['stayawake', null, (m, extension) => new StayAwake({
@@ -135,6 +143,20 @@ const PARTS = [
         appName: id => Shell.AppSystem.get_default().lookup_app(`${id}.desktop`)?.get_name() ?? id,
     })],
 ];
+
+// PowerKeyWake's panel: off is any power save mode but ON (standby, suspend, off)
+function powerSaveMode() {
+    const monitors = global.backend.get_monitor_manager();
+    return {
+        isOff: () => !!Meta.PowerSaveMode && monitors.power_save_mode !== Meta.PowerSaveMode.ON,
+        onChanged(callback) {
+            if (!Meta.PowerSaveMode)
+                return () => {};
+            const id = monitors.connect('power-save-mode-changed', callback);
+            return () => monitors.disconnect(id);
+        },
+    };
+}
 
 // What the rotation suggestion needs of the shell (RotationSuggestion's `conditions`): the screen on and unlocked, touch
 // mode, the phone's own panel alone, an app in front. connect(callback) says when any of it may have changed.

@@ -50,6 +50,8 @@ jobs:
         run: sh atoll/tests/flashlight.sh
       - name: stayawake.sh (shell@atoll's Stay Awake tile, with stand-ins for gnome-session and logind)
         run: sh atoll/tests/stayawake.sh
+      - name: powerkey.sh (shell@atoll's power key on a dark screen, with stand-ins for the panel)
+        run: sh atoll/tests/powerkey.sh
       - name: schema.sh (shell@atoll's GSettings schema)
         run: sh atoll/tests/schema.sh
       - name: password.sh on the package (the helpers against PAM and gnome-keyring, in this throw-away container)
