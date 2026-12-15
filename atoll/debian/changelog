@@ -1,3 +1,15 @@
+atoll (0.1.18) unstable; urgency=medium
+
+  * speech: atoll-speech Recommends atoll-speech-model-de or -en first.
+    vibeos-dictate-de and -en stay as later alternatives of the same
+    group: a phone that has one of them installs nothing new, the
+    service still finds their libraries and models, and a new install
+    takes Atoll's package. The new packages are built by
+    atoll/speech-models/build.sh (Moonshine 0.1.6, Vosk 0.3.45, Vosk
+    models 0.22, arm64 and amd64) and are not in the archive yet.
+
+ -- Pascal Garber <pascal@artandcode.studio>  Tue, 15 Dec 2026 02:00:00 +0100
+
 atoll (0.1.17) unstable; urgency=medium
 
   * speech: atoll-speech, the session D-Bus service

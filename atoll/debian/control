@@ -120,7 +120,8 @@ Package: atoll-speech
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-Recommends: vibeos-dictate-de | vibeos-dictate-en
+Recommends: atoll-speech-model-de | atoll-speech-model-en | vibeos-dictate-de
+            | vibeos-dictate-en
 Description: Speech recognition as a session D-Bus service
  org.atoll.Speech.Recognizer, the one service the keyboard's microphone key
  and apps ask to turn speech into text. A caller passes a file descriptor
