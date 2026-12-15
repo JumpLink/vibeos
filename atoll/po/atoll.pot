@@ -83,7 +83,7 @@ msgstr ""
 msgid "Rotate screen"
 msgstr ""
 
-#: shell-atoll/flashlighttoggle.js:9
+#: shell-atoll/flashlighttoggle.js:10
 msgid "Flashlight"
 msgstr ""
 
@@ -129,7 +129,7 @@ msgstr ""
 msgid "Setting the PIN…"
 msgstr ""
 
-#: shell-atoll/stayawaketoggle.js:20
+#: shell-atoll/stayawaketoggle.js:21
 msgid "Stay Awake"
 msgstr ""
 

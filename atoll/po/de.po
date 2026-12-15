@@ -54,7 +54,9 @@ msgstr "Sitzung wechseln"
 msgid ""
 "The phone signs you out and logs in to the session you choose, now and at "
 "every start. Unsaved work is lost."
-msgstr "Das Telefon meldet Sie ab und in der gewählten Sitzung an, jetzt und bei jedem Start. Nicht gespeicherte Arbeit geht verloren."
+msgstr ""
+"Das Telefon meldet Sie ab und in der gewählten Sitzung an, jetzt und bei "
+"jedem Start. Nicht gespeicherte Arbeit geht verloren."
 
 #: shell-atoll/sessionswitch.js:153 shell-atoll/sessionswitch.js:162
 msgid "Current session"
@@ -70,7 +72,9 @@ msgstr "Sitzung des Telefons wechseln"
 
 #: session/org.atoll.session.switch.policy:10
 msgid "Authentication is required to switch the phone to another session"
-msgstr "Zum Wechseln des Telefons in eine andere Sitzung ist eine Legitimierung erforderlich"
+msgstr ""
+"Zum Wechseln des Telefons in eine andere Sitzung ist eine Legitimierung "
+"erforderlich"
 
 #: session/org.atoll.SwitchToAtoll.desktop:3
 msgid "Atoll"
@@ -84,7 +88,7 @@ msgstr "Atolls Sitzung ausprobieren"
 msgid "Rotate screen"
 msgstr "Bildschirm drehen"
 
-#: shell-atoll/flashlighttoggle.js:9
+#: shell-atoll/flashlighttoggle.js:10
 msgid "Flashlight"
 msgstr "Taschenlampe"
 
@@ -133,7 +137,7 @@ msgstr "Die PIN konnte nicht gesetzt werden. Wählen Sie erneut eine."
 msgid "Setting the PIN…"
 msgstr "PIN wird gesetzt …"
 
-#: shell-atoll/stayawaketoggle.js:20
+#: shell-atoll/stayawaketoggle.js:21
 msgid "Stay Awake"
 msgstr "Wach bleiben"
 
