@@ -1,0 +1,4 @@
+# The OnePlus 6T's accelerometer and proximity sensor sit on the SSC sensor hub next to its light sensor, but
+# iio-sensor-proxy's own rule (80) lists only ssc-light and ssc-compass for the fastrpc devices: without these two
+# the screen neither rotates nor blanks at the ear during a call. Only on the 6T, whose device tree names it.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp", PROGRAM=="/usr/bin/grep -qsa oneplus,fajita /proc/device-tree/compatible", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"

@@ -7,6 +7,15 @@ atoll (0.1.19) unstable; urgency=medium
     between, so the online accounts' address books were never found.
     A udev rule for rtc0 starts atoll-clock-after-rtc, which restarts
     timesyncd when the clock is behind its clock file.
+  * atoll-session: a udev rule adds the SSC accelerometer and proximity
+    sensor of the OnePlus 6T to iio-sensor-proxy's list, which names only
+    the light sensor and the compass for the 6T's sensor hub. Without
+    them nothing rotated the screen and nothing could blank it at the ear
+    during a call. On the 6T, after a cold boot with Debian's
+    iio-sensor-proxy 3.9-1 (and one with the patched 3.9-1+atoll1), the
+    proxy has the accelerometer, the proximity sensor and the light
+    sensor. The rule applies only where the device tree names
+    oneplus,fajita.
   * speech: atoll-speech's description names Atoll's own speech packages,
     and the service logs a model it does not offer because the library is
     missing, with the package that has it (atoll-speech-moonshine or
